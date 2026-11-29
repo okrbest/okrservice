@@ -1,16 +1,16 @@
-import { __ } from "coreui/utils";
-import { readFile } from "../utils/core";
+import { __ } from 'coreui/utils';
+import { readFile } from '../utils/core';
 
-import AttachmentWithPreview from "./AttachmentWithPreview";
-import { IAttachment } from "../types";
-import Icon from "./Icon";
-import ImageWithPreview from "./ImageWithPreview";
-import React from "react";
-import colors from "../styles/colors";
-import { rgba } from "../styles/ecolor";
-import styled from "styled-components";
-import styledTS from "styled-components-ts";
-import VideoPlayer from "./VideoPlayer";
+import AttachmentWithPreview from './AttachmentWithPreview';
+import { IAttachment } from '../types';
+import Icon from './Icon';
+import ImageWithPreview from './ImageWithPreview';
+import React from 'react';
+import colors from '../styles/colors';
+import { rgba } from '../styles/ecolor';
+import styled from 'styled-components';
+import styledTS from 'styled-components-ts';
+import VideoPlayer from './VideoPlayer';
 
 export const AttachmentWrapper = styled.div`
   border-radius: 4px;
@@ -53,10 +53,10 @@ const Download = styled.a`
 `;
 
 const PreviewWrapper = styledTS<{ large?: boolean; small?: boolean }>(
-  styled.div
+  styled.div,
 )`
-  width: ${(props) => (props.large ? "300px" : props.small ? "55px" : "110px")};
-  height: ${(props) => (props.large ? "220px" : props.small ? "40px" : "80px")};
+  width: ${(props) => (props.large ? '300px' : props.small ? '55px' : '110px')};
+  height: ${(props) => (props.large ? '220px' : props.small ? '40px' : '80px')};
   background: ${rgba(colors.colorCoreDarkBlue, 0.08)};
   display: flex;
   justify-content: center;
@@ -168,64 +168,81 @@ class Attachment extends React.Component<Props> {
   }
 
   getFileTypeLabel = (attachment) => {
-    const name = attachment.name || attachment.url || "";
-    const fileExtension = name.split(".").pop()?.toLowerCase() || "";
-    
+    const name = attachment.name || attachment.url || '';
+    const fileExtension = name.split('.').pop()?.toLowerCase() || '';
+
     // MIME 타입에서 간단한 타입으로 변환
     if (attachment.type) {
       const mimeType = attachment.type.toLowerCase();
-      
-      if (mimeType.startsWith("image/")) return "Image";
-      if (mimeType.startsWith("video/")) return "Video";
-      if (mimeType.startsWith("audio/")) return "Audio";
-      if (mimeType.includes("pdf")) return "PDF";
-      if (mimeType.includes("word") || mimeType.includes("document")) return "Word";
-      if (mimeType.includes("excel") || mimeType.includes("spreadsheet")) return "Excel";
-      if (mimeType.includes("powerpoint") || mimeType.includes("presentation")) return "PowerPoint";
-      if (mimeType.includes("zip") || mimeType.includes("compressed")) return "Archive";
-      if (mimeType.includes("text")) return "Text";
+
+      if (mimeType.startsWith('image/')) return 'Image';
+      if (mimeType.startsWith('video/')) return 'Video';
+      if (mimeType.startsWith('audio/')) return 'Audio';
+      if (mimeType.includes('pdf')) return 'PDF';
+      if (mimeType.includes('word') || mimeType.includes('document'))
+        return 'Word';
+      if (mimeType.includes('excel') || mimeType.includes('spreadsheet'))
+        return 'Excel';
+      if (mimeType.includes('powerpoint') || mimeType.includes('presentation'))
+        return 'PowerPoint';
+      if (mimeType.includes('zip') || mimeType.includes('compressed'))
+        return 'Archive';
+      if (mimeType.includes('text')) return 'Text';
     }
-    
+
     // 파일 확장자에서 타입 추론
     const extensionMap = {
       // 이미지
-      jpg: "Image", jpeg: "Image", png: "Image", gif: "Image", bmp: "Image", svg: "Image", webp: "Image",
+      jpg: 'Image',
+      jpeg: 'Image',
+      png: 'Image',
+      gif: 'Image',
+      bmp: 'Image',
+      svg: 'Image',
+      webp: 'Image',
       // 문서
-      pdf: "PDF",
-      doc: "Word", docx: "Word",
-      xls: "Excel", xlsx: "Excel",
-      ppt: "PowerPoint", pptx: "PowerPoint",
-      hwp: "HWP", hwpx: "HWP",
-      txt: "Text",
+      pdf: 'PDF',
+      doc: 'Word',
+      docx: 'Word',
+      xls: 'Excel',
+      xlsx: 'Excel',
+      ppt: 'PowerPoint',
+      pptx: 'PowerPoint',
+      hwp: 'HWP',
+      hwpx: 'HWP',
+      txt: 'Text',
       // 압축
-      zip: "Archive", rar: "Archive", "7z": "Archive",
+      zip: 'Archive',
+      rar: 'Archive',
+      '7z': 'Archive',
       // 비디오
-      mp4: "Video", avi: "Video", mov: "Video", wmv: "Video", flv: "Video",
+      mp4: 'Video',
+      avi: 'Video',
+      mov: 'Video',
+      wmv: 'Video',
+      flv: 'Video',
       // 오디오
-      mp3: "Audio", wav: "Audio", ogg: "Audio", m4a: "Audio",
+      mp3: 'Audio',
+      wav: 'Audio',
+      ogg: 'Audio',
+      m4a: 'Audio',
       // 기타
-      csv: "CSV",
+      csv: 'CSV',
     };
-    
-    return extensionMap[fileExtension] || fileExtension.toUpperCase() || "File";
+
+    return extensionMap[fileExtension] || fileExtension.toUpperCase() || 'File';
   };
 
   renderOtherInfo = (attachment) => {
     const { small } = this.props;
-    const name = attachment.name || attachment.url || "";
-    
-    // If name exists, use it. Otherwise extract from URL by removing random ID prefix (21 characters)
-    let downloadName = attachment.name;
-    if (!downloadName && attachment.url) {
-      const urlFileName = attachment.url;
-      downloadName = urlFileName.length > 21 ? urlFileName.substring(21) : urlFileName;
-    }
-    downloadName = downloadName || "file";
-    
-    // Add name parameter to URL for proper filename in download
-    const downloadUrl = attachment.url && attachment.url.includes('http') 
-      ? attachment.url 
-      : `${readFile(attachment.url)}&name=${encodeURIComponent(downloadName)}`;
+    const name = attachment.name || attachment.url || '';
+
+    // external-link: 새 탭에서 보기(inline). 다운로드가 아니라 미리보기용.
+    const fileUrl = readFile(attachment.url);
+    const viewUrl =
+      fileUrl.indexOf('?') >= 0
+        ? `${fileUrl}&inline=true`
+        : `${fileUrl}?inline=true`;
 
     return (
       <>
@@ -233,8 +250,9 @@ class Attachment extends React.Component<Props> {
           <AttachmentName>{name}</AttachmentName>
           <Download
             rel="noopener noreferrer"
-            href={downloadUrl}
+            href={viewUrl}
             target="_blank"
+            title={__('Open in new window to view at full size')}
           >
             <Icon icon="external-link-alt" />
           </Download>
@@ -243,12 +261,12 @@ class Attachment extends React.Component<Props> {
           <span>
             {attachment.size && (
               <div>
-                {__("Size")}: {this.renderFileSize(attachment.size)}
+                {__('Size')}: {this.renderFileSize(attachment.size)}
               </div>
             )}
             {!small && (
               <div>
-                {__("Type")}: {this.getFileTypeLabel(attachment)}
+                {__('Type')}: {this.getFileTypeLabel(attachment)}
               </div>
             )}
           </span>
@@ -270,15 +288,19 @@ class Attachment extends React.Component<Props> {
               let downloadName = att.name;
               if (!downloadName && att.url) {
                 const urlFileName = att.url;
-                downloadName = urlFileName.length > 21 ? urlFileName.substring(21) : urlFileName;
+                downloadName =
+                  urlFileName.length > 21
+                    ? urlFileName.substring(21)
+                    : urlFileName;
               }
-              downloadName = downloadName || "file";
-              
+              downloadName = downloadName || 'file';
+
               // Add name parameter to URL for proper filename in download
-              const downloadUrl = att.url && att.url.includes('http') 
-                ? att.url 
-                : `${readFile(att.url)}&name=${encodeURIComponent(downloadName)}`;
-              
+              const downloadUrl =
+                att.url && att.url.includes('http')
+                  ? att.url
+                  : `${readFile(att.url)}&name=${encodeURIComponent(downloadName)}`;
+
               return (
                 <div key={i}>
                   <AttachmentInfo>
@@ -302,7 +324,7 @@ class Attachment extends React.Component<Props> {
   renderOtherFile = (
     attachment: IAttachment,
     icon?: string,
-    forceShowIcon?: boolean
+    forceShowIcon?: boolean,
   ) => {
     const { index, attachments, large, small } = this.props;
 
@@ -328,11 +350,11 @@ class Attachment extends React.Component<Props> {
       autoplay: false,
       playbackRates: [0.5, 1, 1.25, 1.5, 2],
       controls: true,
-      width: "100%",
+      width: '100%',
       sources: [
         {
           src: readFile(attachment.url),
-          type: "video/mp4",
+          type: 'video/mp4',
         },
       ],
     };
@@ -355,11 +377,11 @@ class Attachment extends React.Component<Props> {
       autoplay: false,
       playbackRates: [0.5, 1, 1.25, 1.5, 2],
       controls: true,
-      width: "100%",
+      width: '100%',
       sources: [
         {
           src: attachment.url,
-          type: "application/x-mpegURL",
+          type: 'application/x-mpegURL',
         },
       ],
     };
@@ -380,15 +402,15 @@ class Attachment extends React.Component<Props> {
 
   renderImagePreview(attachment) {
     // 이미지 파일인지 다시 한번 확인
-    const url = attachment.url || attachment.name || "";
-    const fileExtension = url.split(".").pop()?.toLowerCase() || "";
-    const imageExtensions = ["png", "jpeg", "jpg", "gif", "bmp", "svg", "webp"];
-    
+    const url = attachment.url || attachment.name || '';
+    const fileExtension = url.split('.').pop()?.toLowerCase() || '';
+    const imageExtensions = ['png', 'jpeg', 'jpg', 'gif', 'bmp', 'svg', 'webp'];
+
     // 이미지 확장자가 아니면 아이콘으로 표시
     if (!imageExtensions.includes(fileExtension)) {
-      return this.renderOtherFile(attachment, "file-2", true);
+      return this.renderOtherFile(attachment, 'file-2', true);
     }
-    
+
     return (
       <ImageWithPreview
         onLoad={this.onLoadImage}
@@ -428,19 +450,19 @@ class Attachment extends React.Component<Props> {
 
     const { simple, withoutPreview } = this.props;
 
-    const url = attachment.url || attachment.name || "";
-    const fileExtension = url.split(".").pop()?.toLowerCase() || "";
+    const url = attachment.url || attachment.name || '';
+    const fileExtension = url.split('.').pop()?.toLowerCase() || '';
 
     if (withoutPreview) {
       return this.renderWithoutPreview();
     }
 
     // 이미지 확장자가 아닌 경우 이미지로 렌더링하지 않음
-    const imageExtensions = ["png", "jpeg", "jpg", "gif", "bmp", "svg", "webp"];
+    const imageExtensions = ['png', 'jpeg', 'jpg', 'gif', 'bmp', 'svg', 'webp'];
     const isImageExtension = imageExtensions.includes(fileExtension);
-    
+
     // attachment.type이 image로 시작하더라도 확장자가 이미지가 아니면 이미지로 렌더링하지 않음
-    if (attachment.type.startsWith("image") && isImageExtension) {
+    if (attachment.type.startsWith('image') && isImageExtension) {
       if (simple) {
         return this.renderImagePreview(attachment);
       }
@@ -448,77 +470,77 @@ class Attachment extends React.Component<Props> {
       return this.renderOtherFile(attachment);
     }
 
-    if (attachment.type.includes("audio")) {
+    if (attachment.type.includes('audio')) {
       return this.renderAudioFile(attachment);
     }
 
-    if (url.includes("cloudflarestream.com")) {
+    if (url.includes('cloudflarestream.com')) {
       return this.renderVideoStream(attachment, simple);
     }
 
-    if (attachment.type.includes("video")) {
+    if (attachment.type.includes('video')) {
       return this.renderVideoFile(attachment, simple);
     }
 
     let filePreview;
 
     switch (fileExtension) {
-      case "docx":
-        filePreview = this.renderOtherFile(attachment, "doc", true);
+      case 'docx':
+        filePreview = this.renderOtherFile(attachment, 'doc', true);
         break;
-      case "pptx":
-        filePreview = this.renderOtherFile(attachment, "ppt", true);
+      case 'pptx':
+        filePreview = this.renderOtherFile(attachment, 'ppt', true);
         break;
-      case "xlsx":
-        filePreview = this.renderOtherFile(attachment, "xls", true);
+      case 'xlsx':
+        filePreview = this.renderOtherFile(attachment, 'xls', true);
         break;
-      case "mp4":
+      case 'mp4':
         filePreview = this.renderVideoFile(attachment);
         break;
-      case "video":
+      case 'video':
         filePreview = this.renderVideoFile(attachment);
         break;
-      case "audio":
+      case 'audio':
         filePreview = this.renderAudioFile(attachment);
         break;
-      case "wav":
+      case 'wav':
         filePreview = this.renderAudioWavFile(attachment);
         break;
-      case "wave":
+      case 'wave':
         filePreview = this.renderAudioWavFile(attachment);
         break;
-      case "m3u8":
+      case 'm3u8':
         filePreview = this.renderVideoStream(attachment);
         break;
-      case "zip":
-      case "csv":
+      case 'zip':
+      case 'csv':
         filePreview = this.renderOtherFile(attachment);
         break;
-      case "mp3":
+      case 'mp3':
         filePreview = this.renderMp3File(attachment);
         break;
-      case "doc":
-      case "ppt":
-      case "psd":
-      case "avi":
-      case "txt":
-      case "rar":
-        filePreview = this.renderOtherFile(attachment, "file-2", true);
+      case 'doc':
+      case 'ppt':
+      case 'psd':
+      case 'avi':
+      case 'txt':
+      case 'rar':
+        filePreview = this.renderOtherFile(attachment, 'file-2', true);
         break;
-      case "pdf":
-      case "png":
-      case "xls":
-      case "jpeg":
+      case 'pdf':
+      case 'png':
+      case 'xls':
+      case 'jpeg':
         filePreview = this.renderOtherFile(attachment, fileExtension);
         break;
-      case "hwp":
-        filePreview = this.renderOtherFile(attachment, "doc", true);
+      case 'hwp':
+        filePreview = this.renderOtherFile(attachment, 'doc', true);
         break;
-      case "hwpx":
-        filePreview = this.renderOtherFile(attachment, "doc", true);
+      case 'hwpx':
+        filePreview = this.renderOtherFile(attachment, 'doc', true);
         break;
       default:
-        filePreview = this.renderOtherFile(attachment, "file-2", true);
+        filePreview = this.renderOtherFile(attachment, 'file-2', true);
     }
     return filePreview;
   };

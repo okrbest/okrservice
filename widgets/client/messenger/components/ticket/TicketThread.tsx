@@ -6,7 +6,6 @@ import { motion } from 'framer-motion';
 import { ITicketActivityLog, ITicketComment } from '../../types';
 import { __ } from '../../../utils';
 import Attachment from '../common/Attachment';
-import { renderUserFullName } from './TicketAcitvity';
 import { ThreadEntry } from './progressHelpers';
 import { useOriginalImageLinks } from './useOriginalImageLinks';
 
@@ -21,17 +20,6 @@ const appear = {
   transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] },
 };
 
-const commentAuthor = (comment: ITicketComment) => {
-  const { firstName, lastName, email, emails, phone, phones } =
-    comment.createdUser || ({} as any);
-
-  if (firstName || lastName) {
-    return [firstName, lastName].filter(Boolean).join(' ');
-  }
-
-  return email || emails?.[0] || phone || phones?.[0] || '';
-};
-
 const Comment = ({
   comment,
   mine,
@@ -39,7 +27,8 @@ const Comment = ({
   comment: ITicketComment;
   mine: boolean;
 }) => {
-  const author = commentAuthor(comment);
+  // 고객 화면에는 담당자 개인 이름을 보이지 않는다 — "지원팀"만
+  const staffLabel = __('Support team');
   const hasText = !!(comment.content && String(comment.content).trim());
 
   return (
@@ -49,16 +38,11 @@ const Comment = ({
     >
       {!mine && (
         <span className="tp-avatar" aria-hidden>
-          {(author || '?').trim().charAt(0).toUpperCase()}
+          {staffLabel.trim().charAt(0).toUpperCase() || '?'}
         </span>
       )}
       <div className="tp-msg-body">
-        {!mine && (
-          <span className="tp-msg-author">
-            {__('Support team')}
-            {author ? ` · ${author}` : ''}
-          </span>
-        )}
+        {!mine && <span className="tp-msg-author">{staffLabel}</span>}
         {hasText && (
           <div
             className="tp-bubble ticket-comment-content"
@@ -97,13 +81,7 @@ const eventText = (log: ITicketActivityLog) => {
   }
 
   if (action === 'assignee') {
-    const who =
-      log.createdByDetail?.type === 'user' && log.createdByDetail.content
-        ? renderUserFullName(log.createdByDetail.content)
-        : '';
-    return who && who !== 'Unknown'
-      ? `${__('Assigned to support')} · ${who}`
-      : __('Assigned to support');
+    return __('Assigned to support');
   }
 
   return '';

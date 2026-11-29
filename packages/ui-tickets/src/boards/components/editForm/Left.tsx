@@ -694,7 +694,7 @@ const WidgetComments = (props: WidgetCommentsProps) => {
                                     {isImage ? (
                                       <>
                                         <a
-                                          href={url}
+                                          href={inlineUrl}
                                           target="_blank"
                                           rel="noopener noreferrer"
                                         >
@@ -712,14 +712,11 @@ const WidgetComments = (props: WidgetCommentsProps) => {
                                           style={{ marginTop: 4, fontSize: 12 }}
                                         >
                                           <a
-                                            href={inlineUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
+                                            href={url}
+                                            download={att.name || true}
                                             style={{ color: '#6569df' }}
                                           >
-                                            {__(
-                                              'Open in new window to view at full size',
-                                            )}
+                                            {__('Download')}
                                           </a>
                                         </div>
                                       </>

@@ -4,22 +4,22 @@ import {
   CreatedUser,
   SpaceFormsWrapper,
   TicketComment,
-} from "@erxes/ui-settings/src/styles";
-import { IClientPortalComment, IWidgetsComment } from "../types";
-import { TabTitle, Tabs } from "@erxes/ui/src/components/tabs";
-import { __, readFile, renderFullName } from "coreui/utils";
+} from '@erxes/ui-settings/src/styles';
+import { IClientPortalComment, IWidgetsComment } from '../types';
+import { TabTitle, Tabs } from '@erxes/ui/src/components/tabs';
+import { __, readFile, renderFullName } from 'coreui/utils';
 
-import Button from "@erxes/ui/src/components/Button";
-import { ColorButton } from "../../boards/styles/common";
-import ControlLabel from "@erxes/ui/src/components/form/Label";
-import Dialog from "@erxes/ui/src/components/Dialog";
-import EmptyState from "@erxes/ui/src/components/EmptyState";
-import { IUser } from "@erxes/ui/src/auth/types";
-import Icon from "@erxes/ui/src/components/Icon";
-import { ModalFooter } from "@erxes/ui/src/styles/main";
-import React from "react";
-import { Toggle } from "@erxes/ui/src";
-import dayjs from "dayjs";
+import Button from '@erxes/ui/src/components/Button';
+import { ColorButton } from '../../boards/styles/common';
+import ControlLabel from '@erxes/ui/src/components/form/Label';
+import Dialog from '@erxes/ui/src/components/Dialog';
+import EmptyState from '@erxes/ui/src/components/EmptyState';
+import { IUser } from '@erxes/ui/src/auth/types';
+import Icon from '@erxes/ui/src/components/Icon';
+import { ModalFooter } from '@erxes/ui/src/styles/main';
+import React from 'react';
+import { Toggle } from '@erxes/ui/src';
+import dayjs from 'dayjs';
 
 type Props = {
   currentUser: IUser;
@@ -37,7 +37,7 @@ class Comment extends React.Component<Props, State> {
     super(props);
 
     this.state = {
-      currentTab: "clientPortal",
+      currentTab: 'clientPortal',
       show: false,
     };
   }
@@ -58,105 +58,106 @@ class Comment extends React.Component<Props, State> {
         <TicketComment key={comment._id}>
           <CreatedUser>
             <img
-              src={readFile(createdUser.avatar || "/images/avatar-colored.svg")}
+              src={readFile(createdUser.avatar || '/images/avatar-colored.svg')}
               alt="profile"
               onError={(e) => {
                 (e.target as HTMLImageElement).src =
-                  "/images/avatar-colored.svg";
+                  '/images/avatar-colored.svg';
               }}
             />
             <div>
               <CommentContent>
                 <h5>
                   {createdUser.fullName ||
-                    `${createdUser.firstName || ""} ${createdUser.lastName || ""}`}
+                    `${createdUser.firstName || ''} ${createdUser.lastName || ''}`}
                 </h5>
-                {(comment.content && comment.content.trim()) ? (
+                {comment.content && comment.content.trim() ? (
                   <div
                     className="comment"
                     dangerouslySetInnerHTML={{ __html: comment.content }}
                   />
                 ) : null}
-                {comment.attachments &&
-                  comment.attachments.length > 0 && (
-                    <div style={{ marginTop: 8 }}>
-                      {comment.attachments.map((att, idx) => {
-                        const url = att.url ? readFile(att.url) : "";
-                        const isImage =
-                          att.type && att.type.startsWith("image/");
-                        const inlineUrl = url ? (url.indexOf("?") >= 0 ? url + "&inline=true" : url + "?inline=true") : "";
-                        return (
-                          <div
-                            key={`${comment._id}-att-${idx}`}
-                            style={{ marginBottom: 4 }}
-                          >
-                            {isImage ? (
-                              <>
-                                <a
-                                  href={url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  <img
-                                    src={url}
-                                    alt={att.name || ""}
-                                    style={{
-                                      maxWidth: 200,
-                                      maxHeight: 200,
-                                      objectFit: "contain",
-                                    }}
-                                  />
-                                </a>
-                                <div style={{ marginTop: 4, fontSize: 12 }}>
-                                  <a
-                                    href={inlineUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    style={{ color: "#6569df" }}
-                                  >
-                                    {__("Open in new window to view at full size")}
-                                  </a>
-                                </div>
-                              </>
-                            ) : (
+                {comment.attachments && comment.attachments.length > 0 && (
+                  <div style={{ marginTop: 8 }}>
+                    {comment.attachments.map((att, idx) => {
+                      const url = att.url ? readFile(att.url) : '';
+                      const isImage = att.type && att.type.startsWith('image/');
+                      const inlineUrl = url
+                        ? url.indexOf('?') >= 0
+                          ? url + '&inline=true'
+                          : url + '?inline=true'
+                        : '';
+                      return (
+                        <div
+                          key={`${comment._id}-att-${idx}`}
+                          style={{ marginBottom: 4 }}
+                        >
+                          {isImage ? (
+                            <>
                               <a
-                                href={url}
+                                href={inlineUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
-                                {att.name || __("Attachment")}
+                                <img
+                                  src={url}
+                                  alt={att.name || ''}
+                                  style={{
+                                    maxWidth: 200,
+                                    maxHeight: 200,
+                                    objectFit: 'contain',
+                                  }}
+                                />
                               </a>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                              <div style={{ marginTop: 4, fontSize: 12 }}>
+                                <a
+                                  href={url}
+                                  download={att.name || true}
+                                  style={{ color: '#6569df' }}
+                                >
+                                  {__('Download')}
+                                </a>
+                              </div>
+                            </>
+                          ) : (
+                            <a
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {att.name || __('Attachment')}
+                            </a>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </CommentContent>
               <span>
-                {__("Created at")}{" "}
-                {dayjs(comment.createdAt).format("YYYY-MM-DD HH:mm")}
+                {__('Created at')}{' '}
+                {dayjs(comment.createdAt).format('YYYY-MM-DD HH:mm')}
               </span>
             </div>
-            {isCurrentUser && currentTab === "clientPortal" && (
+            {isCurrentUser && currentTab === 'clientPortal' && (
               <div className="actions">
                 <button
                   type="button"
                   onClick={() => remove(comment._id)}
                   aria-label="Delete comment"
                 >
-                  {__("Delete")}
+                  {__('Delete')}
                 </button>
               </div>
             )}
-            {currentTab === "widget" && (
+            {currentTab === 'widget' && (
               <div className="actions">
                 <button
                   type="button"
                   onClick={() => removeTicketComment(comment._id)}
                   aria-label="Delete comment"
                 >
-                  {__("Delete")}
+                  {__('Delete')}
                 </button>
               </div>
             )}
@@ -170,7 +171,7 @@ class Comment extends React.Component<Props, State> {
       const { clientPortalComments, widgetsTicketComments } = this.props;
 
       const comments =
-        currentTab === "clientPortal"
+        currentTab === 'clientPortal'
           ? clientPortalComments
           : widgetsTicketComments;
 
@@ -185,28 +186,28 @@ class Comment extends React.Component<Props, State> {
       <>
         <ColorButton onClick={this.handleShow}>
           <Icon icon="comment-alt-message" />
-          {__("Comment")}
+          {__('Comment')}
         </ColorButton>
 
         <Dialog
           show={show}
           closeModal={this.handleClose}
-          title={__("Comments")}
+          title={__('Comments')}
         >
           <Tabs full={true}>
             <TabTitle
-              className={this.state.currentTab === "widget" ? "active" : ""}
-              onClick={this.tabOnClick.bind(this, "widget")}
+              className={this.state.currentTab === 'widget' ? 'active' : ''}
+              onClick={this.tabOnClick.bind(this, 'widget')}
             >
-              {__("Widgets")}
+              {__('Widgets')}
             </TabTitle>
             <TabTitle
               className={
-                this.state.currentTab === "clientPortal" ? "active" : ""
+                this.state.currentTab === 'clientPortal' ? 'active' : ''
               }
-              onClick={this.tabOnClick.bind(this, "clientPortal")}
+              onClick={this.tabOnClick.bind(this, 'clientPortal')}
             >
-              {__("Client Portal")}
+              {__('Client Portal')}
             </TabTitle>
           </Tabs>
           <SpaceFormsWrapper>
@@ -219,7 +220,7 @@ class Comment extends React.Component<Props, State> {
               icon="times-circle"
               onClick={this.handleClose}
             >
-              {__("Cancel")}
+              {__('Cancel')}
             </Button>
           </ModalFooter>
         </Dialog>
