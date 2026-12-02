@@ -13,7 +13,6 @@ import { Gapcursor } from '@tiptap/extension-gapcursor';
 import { HardBreak } from '@tiptap/extension-hard-break';
 import { Highlight } from '@tiptap/extension-highlight';
 import { History } from '@tiptap/extension-history';
-import { HorizontalRule } from '@tiptap/extension-horizontal-rule';
 import { Italic } from '@tiptap/extension-italic';
 import { ListItem } from '@tiptap/extension-list-item';
 import { OrderedList } from '@tiptap/extension-ordered-list';
@@ -39,6 +38,7 @@ import {
   Mention,
   SlashCommand,
   Callout,
+  HorizontalRule,
 } from '../extensions';
 
 import { DivNode } from '../nodes';
@@ -134,8 +134,8 @@ export default function useExtensions({
       HorizontalRule,
       Dropcursor,
       History.configure({
-        depth: 100,  // undo 스택 깊이 설정
-        newGroupDelay: 500,  // 500ms 내 변경사항을 그룹화
+        depth: 100, // undo 스택 깊이 설정
+        newGroupDelay: 500, // 500ms 내 변경사항을 그룹화
       }),
       Mention.configure({
         HTMLAttributes: {

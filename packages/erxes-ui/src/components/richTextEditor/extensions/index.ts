@@ -9,3 +9,4 @@ export { Superscript } from './Superscript';
 export { GlobalAttributes } from './GlobalAttributes';
 export { SlashCommand } from './SlashCommand';
 export { Callout } from './Callout';
+export { HorizontalRule } from './HorizontalRule';
