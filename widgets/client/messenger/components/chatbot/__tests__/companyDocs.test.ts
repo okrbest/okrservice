@@ -62,9 +62,9 @@ describe('getCompanyName / getUploaderName', () => {
     expect(getCompanyName()).toBe('');
   });
 
-  it('회사 문서 메뉴는 companyName이 있으면 허용', () => {
+  it('회사 문서 메뉴는 허용된 회사(오이사공)에만', () => {
     expect(isCompanyDocsAllowed('오이사공')).toBe(true);
-    expect(isCompanyDocsAllowed('다른회사')).toBe(true);
+    expect(isCompanyDocsAllowed('다른회사')).toBe(false);
     expect(isCompanyDocsAllowed('')).toBe(false);
   });
 
