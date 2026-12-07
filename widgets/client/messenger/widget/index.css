@@ -31,9 +31,13 @@
   transition: opacity 0.3s;
 }
 
+/*
+ * 패널 높이: 하단 런처(92px) + 5240 .app-header(60px) + 여유(8px) = 160px.
+ * 예전 100%-104px 는 bottom 92px와 겹쳐 상단이 ~12px까지 올라가 헤더를 가렸다.
+ */
 .erxes-messenger-hidden {
   position: fixed;
-  height: min(1200px, 100% - 104px);
+  height: min(1200px, calc(100vh - 160px));
   min-height: 80px;
   width: var(--erxes-messenger-panel-width);
   max-height: 1200px;
@@ -54,7 +58,7 @@
 
 .erxes-messenger-shown {
   position: fixed;
-  height: min(1200px, 100% - 104px);
+  height: min(1200px, calc(100vh - 160px));
   min-height: 80px;
   width: var(--erxes-messenger-panel-width);
   max-height: 1200px;
@@ -83,8 +87,8 @@
   max-height: 310px;
 }
 
-.erxes-messenger-shown>iframe,
-.erxes-notifier-shown>iframe {
+.erxes-messenger-shown > iframe,
+.erxes-notifier-shown > iframe {
   height: 100% !important;
   max-width: none;
 }
