@@ -1,24 +1,25 @@
-import { Model } from "mongoose";
+import { Model } from 'mongoose';
 
-import { sendToWebhook, validSearchText } from "@erxes/api-utils/src";
+import { sendToWebhook, validSearchText } from '@erxes/api-utils/src';
 
-import { ICustomField } from "@erxes/api-utils/src/definitions/common";
+import { ICustomField } from '@erxes/api-utils/src/definitions/common';
 
 import {
   customerSchema,
   ICustomer,
   ICustomerDocument,
-} from "./definitions/customers";
-import { IModels } from "../../connectionResolver";
+} from './definitions/customers';
+import { IModels } from '../../connectionResolver';
 import {
   sendClientPortalMessage,
   sendEngagesMessage,
   sendInboxMessage,
-} from "../../messageBroker";
-import { IUserDocument } from "@erxes/api-utils/src/types";
-import { prepareCocLogData, putActivityLog } from "../../logUtils";
-import { validateSingle } from "../../data/modules/coc/verifierUtils";
-import { ACTIVITY_CONTENT_TYPES } from "../../data/modules/coc/constants";
+} from '../../messageBroker';
+import { IUserDocument } from '@erxes/api-utils/src/types';
+import { prepareCocLogData, putActivityLog } from '../../logUtils';
+import { validateSingle } from '../../data/modules/coc/verifierUtils';
+import { ACTIVITY_CONTENT_TYPES } from '../../data/modules/coc/constants';
+import { canReuseCachedWidgetCustomer } from './widgetCachedCustomer';
 
 interface IGetCustomerParams {
   email?: string;
@@ -88,13 +89,13 @@ interface IPSS {
 export interface ICustomerModel extends Model<ICustomerDocument> {
   checkDuplication(
     customerFields: ICustomerFieldsInput,
-    idsToExclude?: string[] | string
+    idsToExclude?: string[] | string,
   ): never;
   findActiveCustomers(
     selector,
     fields?,
     skip?,
-    limit?
+    limit?,
   ): Promise<ICustomerDocument[]>;
   getCustomer(_id: string): Promise<ICustomerDocument>;
   getCustomerName(customer: ICustomer): string;
@@ -108,35 +109,35 @@ export interface ICustomerModel extends Model<ICustomerDocument> {
   mergeCustomers(
     customerIds: string[],
     customerFields: ICustomer,
-    user?: any
+    user?: any,
   ): Promise<ICustomerDocument>;
   bulkInsert(
     fieldNames: string[],
     fieldValues: string[][],
-    user: any
+    user: any,
   ): Promise<string[]>;
   calcPSS(doc: any): IPSS;
   updateVerificationStatus(
     customerIds: string[],
     type: string,
-    status: string
+    status: string,
   ): Promise<ICustomerDocument[]>;
 
   // widgets ===
   getWidgetCustomer(doc: IGetCustomerParams): Promise<ICustomerDocument | null>;
   createMessengerCustomer(
-    param: ICreateMessengerCustomerParams
+    param: ICreateMessengerCustomerParams,
   ): Promise<ICustomerDocument>;
   updateMessengerCustomer(
-    param: IUpdateMessengerCustomerParams
+    param: IUpdateMessengerCustomerParams,
   ): Promise<ICustomerDocument>;
   updateSession(_id: string): Promise<ICustomerDocument>;
   updateLocation(
     _id: string,
-    browserInfo: IBrowserInfo
+    browserInfo: IBrowserInfo,
   ): Promise<ICustomerDocument>;
   saveVisitorContactInfo(
-    doc: IVisitorContactInfoParams
+    doc: IVisitorContactInfoParams,
   ): Promise<ICustomerDocument>;
 }
 
@@ -147,10 +148,10 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
      */
     public static async checkDuplication(
       customerFields: ICustomerFieldsInput,
-      idsToExclude?: string[] | string
+      idsToExclude?: string[] | string,
     ) {
       const query: { status: {}; [key: string]: any } = {
-        status: { $ne: "deleted" },
+        status: { $ne: 'deleted' },
       };
       let previousEntry;
 
@@ -174,7 +175,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
         });
 
         if (previousEntry.length > 0) {
-          throw new Error("Duplicated email");
+          throw new Error('Duplicated email');
         }
       }
 
@@ -186,7 +187,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
         });
 
         if (previousEntry.length > 0) {
-          throw new Error("Duplicated phone");
+          throw new Error('Duplicated phone');
         }
       }
 
@@ -198,14 +199,14 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
         });
 
         if (previousEntry.length > 0) {
-          throw new Error("Duplicated code");
+          throw new Error('Duplicated code');
         }
       }
     }
 
     public static getCustomerName(customer: ICustomer) {
       if (customer.firstName || customer.lastName) {
-        return (customer.firstName || "") + " " + (customer.lastName || "");
+        return (customer.firstName || '') + ' ' + (customer.lastName || '');
       }
 
       if (customer.primaryEmail || customer.primaryPhone) {
@@ -218,13 +219,13 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
         return visitorContactInfo.phone || visitorContactInfo.email;
       }
 
-      return "Unknown";
+      return 'Unknown';
     }
 
     public static async findActiveCustomers(selector, fields, skip?, limit?) {
       return models.Customers.find(
-        { ...selector, status: { $ne: "deleted" } },
-        fields
+        { ...selector, status: { $ne: 'deleted' } },
+        fields,
       )
         .skip(skip || 0)
         .limit(limit || 0)
@@ -238,7 +239,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
       const customer = await models.Customers.findOne({ _id }).lean();
 
       if (!customer) {
-        throw new Error("Customer not found");
+        throw new Error('Customer not found');
       }
 
       return customer;
@@ -249,16 +250,16 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
      */
     public static async createVisitor(): Promise<string> {
       const customer = await models.Customers.create({
-        state: "visitor",
+        state: 'visitor',
         createdAt: new Date(),
         modifiedAt: new Date(),
       });
 
       await putActivityLog(subdomain, {
-        action: "createCocLog",
+        action: 'createCocLog',
         data: {
           coc: customer,
-          contentType: "customer",
+          contentType: 'customer',
           ...prepareCocLogData(customer),
         },
       });
@@ -271,7 +272,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
      */
     public static async createCustomer(
       doc: ICustomer,
-      user?: IUserDocument
+      user?: IUserDocument,
     ): Promise<ICustomerDocument> {
       // Checking duplicated fields of customer
       try {
@@ -293,17 +294,17 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
       }
 
       doc.customFieldsData = await models.Fields.prepareCustomFieldsData(
-        doc.customFieldsData
+        doc.customFieldsData,
       );
 
       if (doc.integrationId) {
         doc.relatedIntegrationIds = [doc.integrationId];
         // 위젯/연동으로 생성된 고객은 이메일·전화번호가 있으면 무조건 유효함으로 저장
         if (doc.primaryEmail && !doc.emailValidationStatus) {
-          doc.emailValidationStatus = "valid";
+          doc.emailValidationStatus = 'valid';
         }
         if (doc.primaryPhone && !doc.phoneValidationStatus) {
-          doc.phoneValidationStatus = "valid";
+          doc.phoneValidationStatus = 'valid';
         }
       }
 
@@ -318,23 +319,23 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
 
       if (
         (doc.primaryEmail && !doc.emailValidationStatus) ||
-        (doc.primaryEmail && doc.emailValidationStatus === "unknown")
+        (doc.primaryEmail && doc.emailValidationStatus === 'unknown')
       ) {
         validateSingle(subdomain, { email: doc.primaryEmail });
       }
 
       if (
         (doc.primaryPhone && !doc.phoneValidationStatus) ||
-        (doc.primaryPhone && doc.phoneValidationStatus === "unknown")
+        (doc.primaryPhone && doc.phoneValidationStatus === 'unknown')
       ) {
         validateSingle(subdomain, { phone: doc.primaryPhone });
       }
 
       await putActivityLog(subdomain, {
-        action: "createCocLog",
+        action: 'createCocLog',
         data: {
           coc: customer,
-          contentType: "customer",
+          contentType: 'customer',
           ...prepareCocLogData(customer),
         },
       });
@@ -360,7 +361,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
         console.log(doc.customFieldsData);
 
         doc.customFieldsData = await models.Fields.prepareCustomFieldsData(
-          doc.customFieldsData
+          doc.customFieldsData,
         );
         console.log(doc.customFieldsData);
       }
@@ -368,7 +369,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
       if (doc.primaryEmail) {
         if (doc.primaryEmail !== oldCustomer.primaryEmail) {
           if (doc.emailValidationStatus === undefined) {
-            doc.emailValidationStatus = "unknown";
+            doc.emailValidationStatus = 'unknown';
           }
           validateSingle(subdomain, { email: doc.primaryEmail });
         }
@@ -377,7 +378,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
       if (doc.primaryPhone) {
         if (doc.primaryPhone !== oldCustomer.primaryPhone) {
           if (doc.phoneValidationStatus === undefined) {
-            doc.phoneValidationStatus = "unknown";
+            doc.phoneValidationStatus = 'unknown';
           }
           validateSingle(subdomain, { phone: doc.primaryPhone });
         }
@@ -390,7 +391,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
 
       await models.Customers.updateOne(
         { _id },
-        { $set: { ...doc, ...pssDoc, modifiedAt: new Date() } }
+        { $set: { ...doc, ...pssDoc, modifiedAt: new Date() } },
       );
 
       return models.Customers.findOne({ _id }).lean();
@@ -402,7 +403,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
     public static async markCustomerAsActive(customerId: string) {
       await models.Customers.updateOne(
         { _id: customerId },
-        { $set: { isOnline: true } }
+        { $set: { isOnline: true } },
       );
 
       return models.Customers.findOne({ _id: customerId }).lean();
@@ -420,7 +421,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
             lastSeenAt: new Date(),
           },
         },
-        { new: true }
+        { new: true },
       );
 
       return models.Customers.findOne({ _id }).lean();
@@ -430,53 +431,53 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
      * Calc customer profileScore, searchText and state
      */
     public static async calcPSS(customer: any) {
-      const nullValues = ["", null];
+      const nullValues = ['', null];
 
       let possibleLead = false;
       let score = 0;
       let searchText = (customer.emails || [])
-        .join(" ")
-        .concat(" ", (customer.phones || []).join(" "));
+        .join(' ')
+        .concat(' ', (customer.phones || []).join(' '));
 
-      if (!nullValues.includes(customer.firstName || "")) {
+      if (!nullValues.includes(customer.firstName || '')) {
         score += 10;
         possibleLead = true;
-        searchText = searchText.concat(" ", customer.firstName || "");
+        searchText = searchText.concat(' ', customer.firstName || '');
       }
 
       if (!nullValues.includes(customer.middleName)) {
         score += 5;
         possibleLead = true;
-        searchText = searchText.concat(" ", customer.middleName || "");
+        searchText = searchText.concat(' ', customer.middleName || '');
       }
 
-      if (!nullValues.includes(customer.lastName || "")) {
+      if (!nullValues.includes(customer.lastName || '')) {
         score += 5;
         possibleLead = true;
-        searchText = searchText.concat(" ", customer.lastName || "");
+        searchText = searchText.concat(' ', customer.lastName || '');
       }
 
-      if (!nullValues.includes(customer.code || "")) {
+      if (!nullValues.includes(customer.code || '')) {
         score += 10;
         possibleLead = true;
-        searchText = searchText.concat(" ", customer.code || "");
+        searchText = searchText.concat(' ', customer.code || '');
       }
 
-      if (!nullValues.includes(customer.primaryEmail || "")) {
+      if (!nullValues.includes(customer.primaryEmail || '')) {
         possibleLead = true;
         score += 15;
 
         if (!customer.emails?.includes(customer.primaryEmail)) {
-          searchText = searchText.concat(" ", customer.primaryEmail || "");
+          searchText = searchText.concat(' ', customer.primaryEmail || '');
         }
       }
 
-      if (!nullValues.includes(customer.primaryPhone || "")) {
+      if (!nullValues.includes(customer.primaryPhone || '')) {
         possibleLead = true;
         score += 10;
 
         if (!customer.phones?.includes(customer.primaryPhone)) {
-          searchText = searchText.concat(" ", customer.primaryPhone || "");
+          searchText = searchText.concat(' ', customer.primaryPhone || '');
         }
       }
 
@@ -485,19 +486,19 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
         score += 5;
 
         searchText = searchText.concat(
-          " ",
-          customer.visitorContactInfo.email || "",
-          " ",
-          customer.visitorContactInfo.phone || ""
+          ' ',
+          customer.visitorContactInfo.email || '',
+          ' ',
+          customer.visitorContactInfo.phone || '',
         );
       }
 
       searchText = validSearchText([searchText]);
 
-      let state = customer.state || "visitor";
+      let state = customer.state || 'visitor';
 
-      if (possibleLead && state !== "customer") {
-        state = "lead";
+      if (possibleLead && state !== 'customer') {
+        state = 'lead';
       }
 
       return { profileScore: score, searchText, state };
@@ -508,18 +509,18 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
     public static async removeCustomers(customerIds: string[]) {
       // Removing every modules that associated with customer
       await putActivityLog(subdomain, {
-        action: "removeActivityLogs",
+        action: 'removeActivityLogs',
         data: { type: ACTIVITY_CONTENT_TYPES.CUSTOMER, itemIds: customerIds },
       });
 
       await sendInboxMessage({
         subdomain,
-        action: "removeCustomersConversations",
+        action: 'removeCustomersConversations',
         data: { customerIds },
       });
       await sendEngagesMessage({
         subdomain,
-        action: "removeCustomersEngages",
+        action: 'removeCustomersEngages',
         data: { customerIds },
       });
 
@@ -529,7 +530,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
       });
 
       await models.Conformities.removeConformities({
-        mainType: "customer",
+        mainType: 'customer',
         mainTypeIds: customerIds,
       });
 
@@ -543,7 +544,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
       customerIds: string[],
       customerFields: ICustomer,
       // user?: IUserDocument
-      user?: any
+      user?: any,
     ) {
       // Checking duplicated fields of customer
       await models.Customers.checkDuplication(customerFields, customerIds);
@@ -551,7 +552,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
       let scopeBrandIds: string[] = [];
       let tagIds: string[] = [];
       let customFieldsData: ICustomField[] = [];
-      let state: any = "";
+      let state: any = '';
 
       let emails: string[] = [];
       let phones: string[] = [];
@@ -596,7 +597,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
           state = customerObj.state;
 
           await models.Customers.findByIdAndUpdate(customerId, {
-            $set: { status: "deleted" },
+            $set: { status: 'deleted' },
           });
         }
       }
@@ -621,39 +622,39 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
           phones,
           state,
         },
-        user
+        user,
       );
 
       // Updating every modules associated with customers
 
       await models.Conformities.changeConformity({
-        type: "customer",
+        type: 'customer',
         newTypeId: customer._id,
         oldTypeIds: customerIds,
       });
 
       await sendInboxMessage({
         subdomain,
-        action: "changeCustomer",
+        action: 'changeCustomer',
         data: { customerId: customer._id, customerIds },
       });
       await sendEngagesMessage({
         subdomain,
-        action: "changeCustomer",
+        action: 'changeCustomer',
         data: { customerId: customer._id, customerIds },
       });
       await sendClientPortalMessage({
         subdomain,
-        action: "changeCustomer",
+        action: 'changeCustomer',
         data: { customerId: customer._id, customerIds },
       });
 
       await models.InternalNotes.updateMany(
         {
-          contentType: "core:customer",
+          contentType: 'core:customer',
           contentTypeId: { $in: customerIds || [] },
         },
-        { contentTypeId: customer._id }
+        { contentTypeId: customer._id },
       );
 
       return customer;
@@ -671,7 +672,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
     }: IGetCustomerParams) {
       let customer: ICustomerDocument | null = null;
 
-      const defaultFilter = { status: { $ne: "deleted" } };
+      const defaultFilter = { status: { $ne: 'deleted' } };
 
       if (cachedCustomerId) {
         customer = await models.Customers.findOne({
@@ -692,6 +693,11 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
           ...defaultFilter,
           _id: cachedCustomerId,
         }).lean();
+      }
+
+      // 이메일 없는 접속은 사이트가 이메일로 확인해 준 사용자로 이어 붙이지 않는다(운영자 고객사 전환 등)
+      if (!email && customer && !canReuseCachedWidgetCustomer(customer)) {
+        customer = null;
       }
 
       if (!customer && phone) {
@@ -716,7 +722,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
 
           await models.Customers.updateOne(
             { _id: customer._id },
-            { $set: { relatedIntegrationIds: ids } }
+            { $set: { relatedIntegrationIds: ids } },
           );
 
           customer = await models.Customers.findOne({
@@ -749,7 +755,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
     public static fixListFields(
       doc: any,
       customData = {},
-      customer?: ICustomerDocument
+      customer?: ICustomerDocument,
     ) {
       let emails: string[] = [];
       let phones: string[] = [];
@@ -817,7 +823,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
       const { customFieldsData, trackedData } =
         await models.Fields.generateCustomFieldsData(
           customData,
-          "core:customer"
+          'core:customer',
         );
 
       return this.createCustomer({
@@ -845,12 +851,12 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
       const { customFieldsData, trackedData } =
         await models.Fields.generateCustomFieldsData(
           customData,
-          "core:customer"
+          'core:customer',
         );
 
       const modifier: any = {
         ...doc,
-        state: doc.isUser ? "customer" : customer.state,
+        state: doc.isUser ? 'customer' : customer.state,
         modifiedAt: new Date(),
       };
 
@@ -913,7 +919,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
         { _id },
         {
           $set: { state: value },
-        }
+        },
       );
 
       return models.Customers.findOne({ _id });
@@ -927,7 +933,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
         { _id },
         {
           $set: { location: browserInfo },
-        }
+        },
       );
 
       return models.Customers.findOne({ _id });
@@ -938,7 +944,7 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
      * this information later
      */
     public static async saveVisitorContactInfo(
-      args: IVisitorContactInfoParams
+      args: IVisitorContactInfoParams,
     ) {
       const { customerId, type, value } = args;
 
@@ -946,28 +952,28 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
 
       let customer = await models.Customers.getCustomer(customerId);
 
-      webhookData.type = "customer";
+      webhookData.type = 'customer';
       webhookData.object = customer;
 
-      if (type === "email") {
+      if (type === 'email') {
         await models.Customers.updateOne(
           { _id: customerId },
           {
-            $set: { "visitorContactInfo.email": value },
+            $set: { 'visitorContactInfo.email': value },
             $push: { emails: value },
-          }
+          },
         );
 
         webhookData.newData = { email: value };
       }
 
-      if (type === "phone") {
+      if (type === 'phone') {
         await models.Customers.updateOne(
           { _id: customerId },
           {
-            $set: { "visitorContactInfo.phone": value },
+            $set: { 'visitorContactInfo.phone': value },
             $push: { phones: value },
-          }
+          },
         );
 
         webhookData.newData = { phone: value };
@@ -980,8 +986,8 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
       await sendToWebhook({
         subdomain,
         data: {
-          action: "update",
-          type: "core:customer",
+          action: 'update',
+          type: 'core:customer',
           params: webhookData,
         },
       });
@@ -996,16 +1002,16 @@ export const loadCustomerClass = (models: IModels, subdomain: string) => {
     public static async updateVerificationStatus(
       customerIds: string,
       type: string,
-      status: string
+      status: string,
     ) {
       const set: any =
-        type !== "email"
+        type !== 'email'
           ? { phoneValidationStatus: status }
           : { emailValidationStatus: status };
 
       await models.Customers.updateMany(
         { _id: { $in: customerIds } },
-        { $set: set }
+        { $set: set },
       );
 
       return models.Customers.find({ _id: { $in: customerIds } });
