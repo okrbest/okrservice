@@ -8,6 +8,7 @@ import { useConfig } from '../../context/Config';
 import { canSubmitTicket, contactSummary } from './submitHelpers';
 import { selectableRequestTypes } from './requestTypes';
 import { FileWithUrl, useAttachUpload } from './useAttachUpload';
+import { ATTACH_ALLOWED_HINT } from './uploadErrorMessage';
 
 type Props = {
   loading: boolean;
@@ -296,6 +297,7 @@ const TicketSubmitForm: React.FC<Props> = ({
           aria-readonly={contentLocked}
         />
         {renderAttach()}
+        {!contentLocked && <p className="ts-help">{ATTACH_ALLOWED_HINT}</p>}
       </div>
       {renderVisibility()}
       {renderContact()}

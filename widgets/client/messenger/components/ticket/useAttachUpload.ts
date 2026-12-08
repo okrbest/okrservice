@@ -2,6 +2,7 @@ import * as React from 'react';
 
 import uploadHandler from '../../../uploadHandler';
 import { connection } from '../../connection';
+import { uploadErrorMessage } from './uploadErrorMessage';
 
 export interface FileWithUrl extends File {
   url?: string;
@@ -51,7 +52,7 @@ export const useAttachUpload = (
       },
       onError: (message: string) => {
         setUploading((count) => Math.max(0, count - 1));
-        alert(message);
+        alert(uploadErrorMessage(message));
       },
     });
 
