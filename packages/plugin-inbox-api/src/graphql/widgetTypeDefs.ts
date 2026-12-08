@@ -139,7 +139,7 @@ export const queries = ({ products, knowledgeBase, tickets, sales }) => `
   widgetsTicketCustomerDetail(customerId: String, type: String): Customer
   widgetsTicketComments(typeId: String!, type: String!): [TicketComment]
   widgetsTicketActivityLogs(contentType: String!, contentId: String): [ActivityLog]
-  widgetsTicketList(customerId: String!, includeCompanyTickets: Boolean): [Ticket]
+  widgetsTicketList(customerId: String!, includeCompanyTickets: Boolean, companyName: String): [Ticket]
   widgetsTicketStages(stageId: String!): [JSON]
   widgetsTicketView(token: String!): WidgetTicketView
   widgetsTicketEditState(customerId: String!, ticketId: String!): WidgetTicketEditState

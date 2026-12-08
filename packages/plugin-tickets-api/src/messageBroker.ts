@@ -38,6 +38,7 @@ import {
   saveWidgetTicketEdit,
 } from './widgetTicketEdit';
 import { resolveWidgetTicketStageId } from './widgetTicketRouting';
+import { widgetCompanyTicketCompanyIds } from './widgetCompanyTickets';
 import { putActivityLog } from './logUtils';
 
 export const setupMessageConsumers = async () => {
@@ -947,7 +948,11 @@ export const setupMessageConsumers = async () => {
     'tickets:widgets.ticketList.find',
     async ({ subdomain, data }) => {
       const models = await generateModels(subdomain);
-      const { customerId, includeCompanyTickets } = data;
+      const {
+        customerId,
+        includeCompanyTickets,
+        companyIds: siteCompanyIds,
+      } = data;
 
       if (!customerId) {
         return {
@@ -987,41 +992,13 @@ export const setupMessageConsumers = async () => {
       // 회사 티켓 포함 옵션이 활성화된 경우
       if (includeCompanyTickets) {
         try {
-          let companyIds: string[] = [];
-
-          // 먼저 customer.companyIds 확인
-          const customer = await sendCoreMessage({
+          // 지금 위젯이 열린 사이트의 회사(companyIds가 오면 그것만, 안 오면 예전처럼 고객 회사) — specs/010
+          const companyIds = await widgetCompanyTicketCompanyIds(
+            sendCoreMessage,
             subdomain,
-            action: 'customers.findOne',
-            data: { _id: customerId },
-            isRPC: true,
-            defaultValue: null,
-          });
-
-          if (
-            customer &&
-            customer.companyIds &&
-            customer.companyIds.length > 0
-          ) {
-            companyIds = customer.companyIds;
-          } else {
-            // customer.companyIds가 없으면 conformities 테이블을 통해 조회
-            const customerCompanyIds = await sendCoreMessage({
-              subdomain,
-              action: 'conformities.savedConformity',
-              data: {
-                mainType: 'customer',
-                mainTypeId: customerId,
-                relTypes: ['company'],
-              },
-              isRPC: true,
-              defaultValue: [],
-            });
-
-            if (customerCompanyIds && customerCompanyIds.length > 0) {
-              companyIds = customerCompanyIds;
-            }
-          }
+            customerId,
+            siteCompanyIds,
+          );
 
           if (companyIds.length > 0) {
             // 같은 회사의 모든 티켓 조회 (공개 티켓만)
@@ -1200,7 +1177,11 @@ export const setupMessageConsumers = async () => {
   // widgets.ticketList.find action 추가 (sendTicketsMessage용)
   consumeRPCQueue('widgets.ticketList.find', async ({ subdomain, data }) => {
     const models = await generateModels(subdomain);
-    const { customerId, includeCompanyTickets } = data;
+    const {
+      customerId,
+      includeCompanyTickets,
+      companyIds: siteCompanyIds,
+    } = data;
 
     if (!customerId) {
       return {
@@ -1217,37 +1198,13 @@ export const setupMessageConsumers = async () => {
     // 회사 티켓 포함 옵션이 활성화된 경우
     if (includeCompanyTickets) {
       try {
-        let companyIds: string[] = [];
-
-        // 먼저 customer.companyIds 확인
-        const customer = await sendCoreMessage({
+        // 지금 위젯이 열린 사이트의 회사(companyIds가 오면 그것만, 안 오면 예전처럼 고객 회사) — specs/010
+        const companyIds = await widgetCompanyTicketCompanyIds(
+          sendCoreMessage,
           subdomain,
-          action: 'customers.findOne',
-          data: { _id: customerId },
-          isRPC: true,
-          defaultValue: null,
-        });
-
-        if (customer && customer.companyIds && customer.companyIds.length > 0) {
-          companyIds = customer.companyIds;
-        } else {
-          // customer.companyIds가 없으면 conformities 테이블을 통해 조회
-          const customerCompanyIds = await sendCoreMessage({
-            subdomain,
-            action: 'conformities.savedConformity',
-            data: {
-              mainType: 'customer',
-              mainTypeId: customerId,
-              relTypes: ['company'],
-            },
-            isRPC: true,
-            defaultValue: [],
-          });
-
-          if (customerCompanyIds && customerCompanyIds.length > 0) {
-            companyIds = customerCompanyIds;
-          }
-        }
+          customerId,
+          siteCompanyIds,
+        );
 
         if (companyIds.length > 0) {
           // 같은 회사의 공개 티켓만 조회
@@ -1393,7 +1350,11 @@ export const setupMessageConsumers = async () => {
     'tickets:widgets.ticketList.find',
     async ({ subdomain, data }) => {
       const models = await generateModels(subdomain);
-      const { customerId, includeCompanyTickets } = data;
+      const {
+        customerId,
+        includeCompanyTickets,
+        companyIds: siteCompanyIds,
+      } = data;
 
       if (!customerId) {
         return {
@@ -1410,41 +1371,13 @@ export const setupMessageConsumers = async () => {
       // 회사 티켓 포함 옵션이 활성화된 경우
       if (includeCompanyTickets) {
         try {
-          let companyIds: string[] = [];
-
-          // 먼저 customer.companyIds 확인
-          const customer = await sendCoreMessage({
+          // 지금 위젯이 열린 사이트의 회사(companyIds가 오면 그것만, 안 오면 예전처럼 고객 회사) — specs/010
+          const companyIds = await widgetCompanyTicketCompanyIds(
+            sendCoreMessage,
             subdomain,
-            action: 'customers.findOne',
-            data: { _id: customerId },
-            isRPC: true,
-            defaultValue: null,
-          });
-
-          if (
-            customer &&
-            customer.companyIds &&
-            customer.companyIds.length > 0
-          ) {
-            companyIds = customer.companyIds;
-          } else {
-            // customer.companyIds가 없으면 conformities 테이블을 통해 조회
-            const customerCompanyIds = await sendCoreMessage({
-              subdomain,
-              action: 'conformities.savedConformity',
-              data: {
-                mainType: 'customer',
-                mainTypeId: customerId,
-                relTypes: ['company'],
-              },
-              isRPC: true,
-              defaultValue: [],
-            });
-
-            if (customerCompanyIds && customerCompanyIds.length > 0) {
-              companyIds = customerCompanyIds;
-            }
-          }
+            customerId,
+            siteCompanyIds,
+          );
 
           if (companyIds.length > 0) {
             // 같은 회사의 모든 티켓 조회

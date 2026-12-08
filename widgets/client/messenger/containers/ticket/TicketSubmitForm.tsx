@@ -10,6 +10,7 @@ import { customerDetail } from '../../graphql/queries';
 import { getTicketData } from '../../utils/util';
 import { readFile } from '../../../utils';
 import { useRouter } from '../../context/Router';
+import { siteCompanyName } from './siteCompany';
 
 interface FileWithUrl extends File {
   url?: string;
@@ -17,12 +18,6 @@ interface FileWithUrl extends File {
 
 type Props = {
   loading: boolean;
-};
-
-// 사이트(erxesSettings.messenger.companyData)가 넘긴 회사 이름. 없으면 보내지 않는다
-const siteCompanyName = (): string | undefined => {
-  const name = connection.setting?.companyData?.name;
-  return typeof name === 'string' && name.trim() ? name : undefined;
 };
 
 const TicketSubmitContainer = (props: Props) => {

@@ -143,10 +143,12 @@ const TICKET_LIST = gql`
   query widgetsTicketList(
     $customerId: String!
     $includeCompanyTickets: Boolean
+    $companyName: String
   ) {
     widgetsTicketList(
       customerId: $customerId
       includeCompanyTickets: $includeCompanyTickets
+      companyName: $companyName
     ) {
       _id
       name

@@ -8,6 +8,7 @@ import TicketList from '../../components/ticket/TicketList';
 import { connection } from '../../connection';
 import { useRouter } from '../../context/Router';
 import { useTicket } from '../../context/Ticket';
+import { siteCompanyName } from './siteCompany';
 
 const UPDATE_WIDGET_ALARM = gql`
   mutation UpdateWidgetAlarm($ticketId: String!) {
@@ -119,7 +120,12 @@ const TicketListContainer = ({ loading: externalLoading }: Props = {}) => {
   >('all');
 
   const { data, loading, error } = useQuery(TICKET_LIST, {
-    variables: { customerId, includeCompanyTickets },
+    // 회사 티켓은 지금 사이트의 회사만 — 회사가 없으면 ''(서버가 회사 티켓을 빼도록), specs/010
+    variables: {
+      customerId,
+      includeCompanyTickets,
+      companyName: siteCompanyName() ?? '',
+    },
     skip: !customerId,
     fetchPolicy: 'cache-and-network',
   });

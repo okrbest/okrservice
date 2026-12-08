@@ -7,6 +7,7 @@ import { IBrowserInfo } from '@erxes/api-utils/src/definitions/common';
 import { IIntegrationDocument } from '../../models/definitions/integrations';
 import { getOrCreateEngageMessage } from '../../widgetUtils';
 import { getConfig } from '../../utils';
+import { resolveWidgetTicketCompanyIds } from '../../widgetTicketCompany';
 import {
   hashTicketViewToken,
   parseAllowedFileTypes,
@@ -223,10 +224,24 @@ export default {
 
   async widgetsTicketList(
     _root,
-    args: { customerId: string; includeCompanyTickets?: boolean },
+    args: {
+      customerId: string;
+      includeCompanyTickets?: boolean;
+      companyName?: string | null;
+    },
     { subdomain }: IContext,
   ) {
-    const { customerId, includeCompanyTickets } = args;
+    const { customerId, includeCompanyTickets, companyName } = args;
+
+    // 회사 티켓은 지금 사이트의 회사만(specs/010). companyName을 아예 안 보내는 예전 위젯은 예전 동작
+    const companyIds =
+      includeCompanyTickets && companyName != null
+        ? await resolveWidgetTicketCompanyIds(
+            sendCoreMessage,
+            subdomain,
+            companyName,
+          )
+        : undefined;
 
     console.log('🔔 widgetsTicketList resolver called with:', {
       customerId,
@@ -244,6 +259,7 @@ export default {
       data: {
         customerId,
         includeCompanyTickets: includeCompanyTickets || false,
+        ...(companyIds ? { companyIds } : {}),
       },
       isRPC: true,
       defaultValue: [],
