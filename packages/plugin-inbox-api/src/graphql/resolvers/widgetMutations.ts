@@ -28,6 +28,7 @@ import {
 } from '../../ticketViewWidget';
 import { validateWidgetTicketEdit } from '../../widgetTicketEdit';
 import { linkWidgetCustomerToCompany } from '../../widgetCompanyLink';
+import { resolveWidgetTicketCompanyIds } from '../../widgetTicketCompany';
 
 import { AUTO_BOT_MESSAGES } from '../../models/definitions/constants';
 import EditorAttributeUtil from '@erxes/api-utils/src/editorAttributeUtils';
@@ -127,6 +128,8 @@ interface ITicketWidget {
   stageId: string;
   type: string; // consider narrowing this down to specific ticket types, e.g., "request" | "issue"
   customerIds: string[];
+  // 위젯이 열린 사이트가 넘긴 회사 이름 — 티켓에 붙일 회사를 찾는 데만 쓴다
+  companyName?: string | null;
 }
 
 interface IDealWidget {
@@ -342,14 +345,21 @@ const createVisitor = async (subdomain: string, visitorId: string) => {
 const widgetMutations = {
   async widgetTicketCreated(
     _root,
-    doc: ITicketWidget,
+    { companyName, ...doc }: ITicketWidget,
     { subdomain }: IContext,
   ) {
+    // 접수한 사이트의 회사 1개만(없으면 빈 배열) — 고객의 다른 회사가 자동으로 붙지 않게 항상 넘긴다
+    const companyIds = await resolveWidgetTicketCompanyIds(
+      sendCoreMessage,
+      subdomain,
+      companyName,
+    );
+
     return await sendTicketsMessage({
       subdomain,
       action: 'widgets.createTicket',
       data: {
-        doc,
+        doc: { ...doc, companyIds },
       },
       isRPC: true,
     });

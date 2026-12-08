@@ -272,6 +272,7 @@ export const mutations = ({ tickets, sales }) => `
     type: String!
     customerIds: [String!]!
     visibility: String
+    companyName: String
   ): Ticket`
       : ``
   }

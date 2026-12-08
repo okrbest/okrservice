@@ -33,5 +33,5 @@ erxes 기반 모노레포. 상세 원칙은 `.specify/memory/constitution.md` (�
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan:
-`specs/008-email-customer-ticket-link/plan.md`
+`specs/009-widget-ticket-site-company/plan.md`
 <!-- SPECKIT END -->

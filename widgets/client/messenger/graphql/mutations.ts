@@ -178,6 +178,7 @@ const TICKET_ADD = gql`
     $customerIds: [String!]!
     $type: String!
     $visibility: String
+    $companyName: String
   ) {
     widgetTicketCreated(
       name: $name
@@ -187,6 +188,7 @@ const TICKET_ADD = gql`
       customerIds: $customerIds
       type: $type
       visibility: $visibility
+      companyName: $companyName
     ) {
       _id
       name

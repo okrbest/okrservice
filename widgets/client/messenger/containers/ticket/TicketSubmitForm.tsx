@@ -19,6 +19,12 @@ type Props = {
   loading: boolean;
 };
 
+// 사이트(erxesSettings.messenger.companyData)가 넘긴 회사 이름. 없으면 보내지 않는다
+const siteCompanyName = (): string | undefined => {
+  const name = connection.setting?.companyData?.name;
+  return typeof name === 'string' && name.trim() ? name : undefined;
+};
+
 const TicketSubmitContainer = (props: Props) => {
   const { setRoute } = useRouter();
 
@@ -116,6 +122,8 @@ const TicketSubmitContainer = (props: Props) => {
           type: formData.ticketType,
           customerIds: idForTicket ? [idForTicket] : [],
           visibility: formData.visibility,
+          // 지금 열린 사이트의 회사 — 티켓에는 이 회사 1개만 붙는다(specs/009)
+          companyName: siteCompanyName(),
         },
       });
 
