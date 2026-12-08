@@ -1,7 +1,7 @@
 import utils from '@erxes/api-utils/src';
 import { USER_ROLES } from '@erxes/api-utils/src/constants';
 import * as AWS from 'aws-sdk';
-import { detectFileType } from './detectFileType';
+import { detectFileType, hwpMimeOf } from './detectFileType';
 import * as admin from 'firebase-admin';
 import * as fs from 'fs';
 import * as Handlebars from 'handlebars';
@@ -376,15 +376,8 @@ export const checkFile = async (models: IModels, file, source?: string) => {
     return 'Invalid file type';
   }
 
-  let { mime } = ft;
-
-  if (mime === 'application/zip' && file.name.endsWith('.hwpx')) {
-    mime = 'application/haansoft-hwpml';
-  }
-
-  if (mime === 'application/x-msi' && file.name.endsWith('.hwp')) {
-    mime = 'application/haansoft-hwp';
-  }
+  // 한글 파일(hwp/hwpx) — 확장자 대소문자 구분 없이
+  const mime = hwpMimeOf(ft.mime, file.name);
 
   // allow old ms office docs to be uploaded
   if (mime === 'application/x-msi' && oldMsOfficeDocs.includes(file.type)) {

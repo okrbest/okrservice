@@ -37,3 +37,19 @@ export const detectFileType = (
 
   return null;
 };
+
+// 한글 파일 형식 — 판별기는 hwp를 MSI(x-msi), hwpx를 zip으로 본다. 확장자로 한글 파일임을 정한다.
+// 확장자 대소문자는 가리지 않는다(예전에는 소문자만 인정해 "보고서.HWP"가 거절됐다).
+export const hwpMimeOf = (mime: string, fileName?: string): string => {
+  const extension = path.extname(fileName || '').toLowerCase();
+
+  if (mime === 'application/zip' && extension === '.hwpx') {
+    return 'application/haansoft-hwpml';
+  }
+
+  if (mime === 'application/x-msi' && extension === '.hwp') {
+    return 'application/haansoft-hwp';
+  }
+
+  return mime;
+};
