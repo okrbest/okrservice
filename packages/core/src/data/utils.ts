@@ -1,7 +1,7 @@
 import utils from '@erxes/api-utils/src';
 import { USER_ROLES } from '@erxes/api-utils/src/constants';
 import * as AWS from 'aws-sdk';
-import * as fileType from 'file-type';
+import { detectFileType } from './detectFileType';
 import * as admin from 'firebase-admin';
 import * as fs from 'fs';
 import * as Handlebars from 'handlebars';
@@ -341,8 +341,8 @@ export const checkFile = async (models: IModels, file, source?: string) => {
 
   const { size } = file;
   console.log(file, 'filefile');
-  // 20mb
-  if (size > 20 * 1024 * 1024) {
+  // 200mb — 서비스데스크 동영상 첨부용(nginx client_max_body_size·formidable·Cloudflare Stream 기본 한도와 맞춤)
+  if (size > 200 * 1024 * 1024) {
     return 'Too large file';
   }
 
@@ -350,7 +350,7 @@ export const checkFile = async (models: IModels, file, source?: string) => {
   const buffer = await fs.readFileSync(file.path);
 
   // determine file type using magic numbers
-  const ft = fileType(buffer);
+  const ft = detectFileType(buffer, file.name);
   const unsupportedMimeTypes = [
     'text/csv',
     'image/svg+xml',
@@ -635,7 +635,10 @@ export const uploadFileCloudflare = async (
   const { CLOUDFLARE_BUCKET_NAME, CLOUDFLARE_USE_CDN } =
     await getFileUploadConfigs(models);
 
-  const detectedType = fileType(fs.readFileSync(fileObj.path));
+  const detectedType = detectFileType(
+    fs.readFileSync(fileObj.path),
+    fileObj.name,
+  );
 
   if (path.extname(fileObj.name).toLowerCase() === `.jfif`) {
     fileObj.name = fileObj.name.replace('.jfif', '.jpeg');
