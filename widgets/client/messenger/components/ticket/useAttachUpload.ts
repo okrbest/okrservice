@@ -3,6 +3,7 @@ import * as React from 'react';
 import uploadHandler from '../../../uploadHandler';
 import { connection } from '../../connection';
 import { uploadErrorMessage } from './uploadErrorMessage';
+import { attachAcceptAttribute } from './attachAccept';
 
 export interface FileWithUrl extends File {
   url?: string;
@@ -24,7 +25,8 @@ export const useAttachUpload = (
 
   const allowedTypes: string[] =
     allowedFileTypes || connection.data?.messengerData?.allowedFileTypes || [];
-  const accept = allowedTypes.length ? allowedTypes.join(',') : undefined;
+  // 형식 이름만 넣으면 브라우저가 모르는 hwp 등을 고를 수 없어 확장자도 함께 넣는다
+  const accept = attachAcceptAttribute(allowedTypes);
 
   const openPicker = () => inputRef.current?.click();
 
