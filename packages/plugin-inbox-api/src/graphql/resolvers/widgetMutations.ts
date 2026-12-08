@@ -27,6 +27,7 @@ import {
   validateTicketViewComment,
 } from '../../ticketViewWidget';
 import { validateWidgetTicketEdit } from '../../widgetTicketEdit';
+import { linkWidgetCustomerToCompany } from '../../widgetCompanyLink';
 
 import { AUTO_BOT_MESSAGES } from '../../models/definitions/constants';
 import EditorAttributeUtil from '@erxes/api-utils/src/editorAttributeUtils';
@@ -967,19 +968,13 @@ const widgetMutations = {
         });
       }
 
-      if (customer && company) {
-        // add company to customer's companyIds list
-        await sendCoreMessage({
-          subdomain,
-          action: 'conformities.create',
-          data: {
-            mainType: 'customer',
-            mainTypeId: customer._id,
-            relType: 'company',
-            relTypeId: company._id,
-          },
-        });
-      }
+      // 같은 연결이 이미 있으면 새로 만들지 않는다(접속마다 중복이 쌓이던 문제)
+      await linkWidgetCustomerToCompany(
+        sendCoreMessage,
+        subdomain,
+        customer?._id,
+        company?._id,
+      );
     }
 
     if (!integration.isConnected) {
