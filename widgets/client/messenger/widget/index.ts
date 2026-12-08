@@ -67,8 +67,6 @@ function zoomedWidthDeal(): number {
 const DELAY = 1500;
 const ERXES_WIDGET_CONTAINER_ID = 'erxes-messenger-container';
 const MESSENGER_IFRAME_ID = 'erxes-messenger-iframe';
-const CLOSE_ICON_STRING =
-  '<svg xmlns="http://www.w3.org/2000/svg"width="22"height="24"viewBox="0 0 24 24"fill="none"stroke="white"stroke-width="2"stroke-linecap="round"stroke-linejoin="round"><line x1="18"y1="6"x2="6"y2="18"/><line x1="6"y1="6"x2="18"y2="18"/></svg>';
 
 if (isMobile) {
   viewportMeta = document.querySelector('meta[name="viewport"]');
@@ -354,16 +352,12 @@ window.addEventListener('message', async (event: MessageEvent) => {
           messengerIframeContainer.style.maxHeight = '';
           messengerIframeContainer.style.transition = '';
         }
+        // 위젯 헤더에 닫기 버튼이 있으므로, 열렸을 때 런처 X는 숨긴다
         launcher.style.backgroundImage = 'none';
-        launcher.innerHTML = CLOSE_ICON_STRING;
-        launcherIframe.style.display = 'block';
-        if (isMobile) {
-          launcherIframe.style.display = 'none';
-          launcher.style.display = 'none';
-          launcher.style.zIndex = '-1';
-        } else if (showLauncherSetting === false || isDealMode) {
-          launcher.style.display = 'flex';
-        }
+        launcher.innerHTML = '';
+        launcherIframe.style.display = 'none';
+        launcher.style.display = 'none';
+        launcher.style.zIndex = '-1';
       } else {
         messengerIframeContainer.classList.remove('erxes-messenger-shown');
         messengerIframeContainer.classList.add('erxes-messenger-hidden');

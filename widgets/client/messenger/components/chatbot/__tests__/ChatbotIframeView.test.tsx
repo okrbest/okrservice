@@ -22,6 +22,12 @@ jest.mock('../../../context/Router', () => ({
   }),
 }));
 
+jest.mock('../../../context/Conversation', () => ({
+  useConversation: () => ({
+    toggle: jest.fn(),
+  }),
+}));
+
 jest.mock('../../BottomNavBar', () => () => null);
 jest.mock('../menuPermission', () => {
   const actual = jest.requireActual('../menuPermission');
