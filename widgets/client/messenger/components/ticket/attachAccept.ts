@@ -42,6 +42,10 @@ const EXTENSIONS_BY_TYPE: Record<string, string[]> = {
   'video/3gpp': ['.3gp'],
 };
 
+/** 형식 이름에 맞는 확장자(모르면 빈 배열) — 채팅 첨부(react-dropzone)도 같이 쓴다 */
+export const extensionsForType = (type: string): string[] =>
+  EXTENSIONS_BY_TYPE[type] || [];
+
 export const attachAcceptAttribute = (
   allowedTypes?: string[] | null,
 ): string | undefined => {

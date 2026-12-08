@@ -1,85 +1,86 @@
-import * as React from "react";
+import * as React from 'react';
 
-import { IconUpload } from "../../../../icons/Icons";
-import { readFile } from "../../../../utils";
-import uploadHandler from "../../../../uploadHandler";
-import { useDropzone } from "react-dropzone";
-import { __ } from "../../../../utils";
-import { connection } from "../../../connection";
+import { IconUpload } from '../../../../icons/Icons';
+import { readFile } from '../../../../utils';
+import uploadHandler from '../../../../uploadHandler';
+import { useDropzone } from 'react-dropzone';
+import { __ } from '../../../../utils';
+import { connection } from '../../../connection';
+import { extensionsForType } from '../../ticket/attachAccept';
 
 const imgStyle = {
-  display: "block",
-  width: "120px",
-  height: "110px",
-  "object-fit": "cover",
-  borderRadius: "4px",
+  display: 'block',
+  width: '120px',
+  height: '110px',
+  'object-fit': 'cover',
+  borderRadius: '4px',
 };
 
 const fileWrapperStyle = {
-  display: "flex",
-  flexDirection: "column" as const,
-  alignItems: "center",
-  justifyContent: "center",
-  width: "120px",
-  height: "110px",
-  backgroundColor: "#f5f5f5",
-  borderRadius: "4px",
-  padding: "8px",
-  boxSizing: "border-box" as const,
-  position: "relative" as const,
+  display: 'flex',
+  flexDirection: 'column' as const,
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: '120px',
+  height: '110px',
+  backgroundColor: '#f5f5f5',
+  borderRadius: '4px',
+  padding: '8px',
+  boxSizing: 'border-box' as const,
+  position: 'relative' as const,
 };
 
 const fileNameStyle = {
-  fontSize: "11px",
-  textAlign: "center" as const,
-  wordBreak: "break-word" as const,
-  marginTop: "6px",
-  color: "#333",
-  maxWidth: "110px",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  display: "-webkit-box",
+  fontSize: '11px',
+  textAlign: 'center' as const,
+  wordBreak: 'break-word' as const,
+  marginTop: '6px',
+  color: '#333',
+  maxWidth: '110px',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  display: '-webkit-box',
   WebkitLineClamp: 2,
-  WebkitBoxOrient: "vertical" as const,
-  lineHeight: "1.3",
+  WebkitBoxOrient: 'vertical' as const,
+  lineHeight: '1.3',
 };
 
 const removeButtonStyle = {
-  position: "absolute" as const,
-  top: "2px",
-  right: "2px",
-  width: "20px",
-  height: "20px",
-  borderRadius: "50%",
-  backgroundColor: "#ff4d4f",
-  color: "white",
-  border: "none",
-  cursor: "pointer",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  fontSize: "12px",
-  fontWeight: "bold" as const,
+  position: 'absolute' as const,
+  top: '2px',
+  right: '2px',
+  width: '20px',
+  height: '20px',
+  borderRadius: '50%',
+  backgroundColor: '#ff4d4f',
+  color: 'white',
+  border: 'none',
+  cursor: 'pointer',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  fontSize: '12px',
+  fontWeight: 'bold' as const,
   zIndex: 10,
 };
 
 // 파일 타입별 아이콘
 const getFileIcon = (extension: string): string => {
   const iconMap: { [key: string]: string } = {
-    pdf: "📄",
-    doc: "📝",
-    docx: "📝",
-    xls: "📊",
-    xlsx: "📊",
-    ppt: "📊",
-    pptx: "📊",
-    txt: "📃",
-    zip: "🗜️",
-    rar: "🗜️",
-    csv: "📈",
+    pdf: '📄',
+    doc: '📝',
+    docx: '📝',
+    xls: '📊',
+    xlsx: '📊',
+    ppt: '📊',
+    pptx: '📊',
+    txt: '📃',
+    zip: '🗜️',
+    rar: '🗜️',
+    csv: '📈',
   };
-  
-  return iconMap[extension.toLowerCase()] || "📎";
+
+  return iconMap[extension.toLowerCase()] || '📎';
 };
 
 interface FileWithUrl extends File {
@@ -110,46 +111,46 @@ const FileUploader = ({
     const acceptTypes: Record<string, string[]> = {};
 
     allowedTypes.forEach((mimeType: string) => {
-      if (mimeType.startsWith("image/")) {
+      if (mimeType.startsWith('image/')) {
         acceptTypes[mimeType] = [];
-      } else if (mimeType === "application/pdf") {
-        acceptTypes[mimeType] = [".pdf"];
-      } else if (mimeType === "application/msword") {
-        acceptTypes[mimeType] = [".doc"];
+      } else if (mimeType === 'application/pdf') {
+        acceptTypes[mimeType] = ['.pdf'];
+      } else if (mimeType === 'application/msword') {
+        acceptTypes[mimeType] = ['.doc'];
       } else if (
         mimeType ===
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
       ) {
-        acceptTypes[mimeType] = [".docx"];
-      } else if (mimeType === "application/vnd.ms-excel") {
-        acceptTypes[mimeType] = [".xls"];
+        acceptTypes[mimeType] = ['.docx'];
+      } else if (mimeType === 'application/vnd.ms-excel') {
+        acceptTypes[mimeType] = ['.xls'];
       } else if (
         mimeType ===
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
       ) {
-        acceptTypes[mimeType] = [".xlsx"];
-      } else if (mimeType === "application/vnd.ms-powerpoint") {
-        acceptTypes[mimeType] = [".ppt"];
+        acceptTypes[mimeType] = ['.xlsx'];
+      } else if (mimeType === 'application/vnd.ms-powerpoint') {
+        acceptTypes[mimeType] = ['.ppt'];
       } else if (
         mimeType ===
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation'
       ) {
-        acceptTypes[mimeType] = [".pptx"];
-      } else if (mimeType === "text/csv") {
-        acceptTypes[mimeType] = [".csv"];
-      } else if (mimeType === "text/plain") {
-        acceptTypes[mimeType] = [".txt"];
-      } else if (mimeType.startsWith("video/")) {
+        acceptTypes[mimeType] = ['.pptx'];
+      } else if (mimeType === 'text/csv') {
+        acceptTypes[mimeType] = ['.csv'];
+      } else if (mimeType === 'text/plain') {
+        acceptTypes[mimeType] = ['.txt'];
+      } else if (mimeType.startsWith('video/')) {
         acceptTypes[mimeType] = [];
-      } else if (mimeType.startsWith("audio/")) {
+      } else if (mimeType.startsWith('audio/')) {
         acceptTypes[mimeType] = [];
-      } else if (mimeType === "application/zip") {
-        acceptTypes[mimeType] = [".zip"];
-      } else if (mimeType === "application/x-rar-compressed") {
-        acceptTypes[mimeType] = [".rar"];
+      } else if (mimeType === 'application/zip') {
+        acceptTypes[mimeType] = ['.zip'];
+      } else if (mimeType === 'application/x-rar-compressed') {
+        acceptTypes[mimeType] = ['.rar'];
       } else {
-        // 기타 MIME 타입
-        acceptTypes[mimeType] = [];
+        // 기타 MIME 타입 — 브라우저가 모르는 형식(hwp 등)도 확장자로 고를 수 있게
+        acceptTypes[mimeType] = extensionsForType(mimeType);
       }
     });
 
@@ -170,15 +171,21 @@ const FileUploader = ({
     const checkCompletion = () => {
       completedRef.current++;
 
-      console.log(`[FileUploader] 파일 처리 완료, 진행: ${completedRef.current}/${total}, 업로드 성공: ${uploadedFilesRef.current.length}`);
+      console.log(
+        `[FileUploader] 파일 처리 완료, 진행: ${completedRef.current}/${total}, 업로드 성공: ${uploadedFilesRef.current.length}`,
+      );
 
       if (completedRef.current === total) {
-        console.log(`[FileUploader] 모든 파일 처리 완료! ${uploadedFilesRef.current.length}개 파일 업로드 성공`);
+        console.log(
+          `[FileUploader] 모든 파일 처리 완료! ${uploadedFilesRef.current.length}개 파일 업로드 성공`,
+        );
         setIsUploading(false);
-        
+
         if (uploadedFilesRef.current.length > 0) {
           const finalFiles = [...allFilesRef.current];
-          console.log(`[FileUploader] handleFiles 호출, 전달 파일 수: ${finalFiles.length}`);
+          console.log(
+            `[FileUploader] handleFiles 호출, 전달 파일 수: ${finalFiles.length}`,
+          );
           handleFiles(finalFiles);
         }
       }
@@ -201,14 +208,16 @@ const FileUploader = ({
         allFilesRef.current = [...allFilesRef.current, updatedFile];
         setFiles([...allFilesRef.current]);
 
-        console.log(`[FileUploader] 파일 업로드 완료: ${fileInfo.name}, 업로드된 파일 배열 길이: ${uploadedFilesRef.current.length}`);
+        console.log(
+          `[FileUploader] 파일 업로드 완료: ${fileInfo.name}, 업로드된 파일 배열 길이: ${uploadedFilesRef.current.length}`,
+        );
 
         checkCompletion();
       },
       onError: (message) => {
         console.log(`[FileUploader] 파일 업로드 에러: ${message}`);
         alert(message);
-        
+
         // 에러가 발생해도 완료 카운트 증가
         checkCompletion();
       },
@@ -223,7 +232,7 @@ const FileUploader = ({
       const updatedFiles = acceptedFiles.map((file) =>
         Object.assign(file, {
           preview: URL.createObjectURL(file),
-        })
+        }),
       );
 
       const dataTransfer = new DataTransfer();
@@ -239,16 +248,18 @@ const FileUploader = ({
       const allowedTypes =
         connection.data?.messengerData?.allowedFileTypes || [];
       if (allowedTypes.length > 0) {
-        alert(`허용된 파일 형식: ${allowedTypes.join(", ")}`);
+        alert(`허용된 파일 형식: ${allowedTypes.join(', ')}`);
       } else {
-        alert("파일 업로드 중 오류가 발생했습니다.");
+        alert('파일 업로드 중 오류가 발생했습니다.');
       }
     },
   });
 
   const removeFile = (fileToRemove: FileWithUrl) => {
     setFiles((prevFiles) => {
-      const updatedFiles = prevFiles.filter((file) => file.name !== fileToRemove.name);
+      const updatedFiles = prevFiles.filter(
+        (file) => file.name !== fileToRemove.name,
+      );
       // 부모 컴포넌트에 업데이트된 파일 목록 전달
       handleFiles(updatedFiles);
       return updatedFiles;
@@ -256,12 +267,24 @@ const FileUploader = ({
   };
 
   const thumbs = files.map((file) => {
-    const fileExtension = file.name.split(".").pop()?.toLowerCase() || "";
-    const isImage = ["png", "jpeg", "jpg", "gif", "webp", "bmp", "svg"].includes(fileExtension);
+    const fileExtension = file.name.split('.').pop()?.toLowerCase() || '';
+    const isImage = [
+      'png',
+      'jpeg',
+      'jpg',
+      'gif',
+      'webp',
+      'bmp',
+      'svg',
+    ].includes(fileExtension);
 
     return (
-      <div className="dropzone-thumb" key={file.name} style={{ position: "relative" }}>
-        <div className="inner" style={{ position: "relative" }}>
+      <div
+        className="dropzone-thumb"
+        key={file.name}
+        style={{ position: 'relative' }}
+      >
+        <div className="inner" style={{ position: 'relative' }}>
           <button
             style={removeButtonStyle}
             onClick={(e) => {
@@ -275,18 +298,20 @@ const FileUploader = ({
           </button>
           {isImage ? (
             <img
-              src={readFile(file.url || "")}
+              src={readFile(file.url || '')}
               style={imgStyle}
               alt={file.name}
               onLoad={() => {
-                if (file.url?.startsWith("blob:")) {
+                if (file.url?.startsWith('blob:')) {
                   URL.revokeObjectURL(file.url);
                 }
               }}
             />
           ) : (
             <div style={fileWrapperStyle}>
-              <span style={{ fontSize: "40px", marginBottom: "4px" }}>{getFileIcon(fileExtension)}</span>
+              <span style={{ fontSize: '40px', marginBottom: '4px' }}>
+                {getFileIcon(fileExtension)}
+              </span>
               <span style={fileNameStyle} title={file.name}>
                 {file.name}
               </span>
@@ -304,7 +329,7 @@ const FileUploader = ({
 
   return (
     <section className="dropzone-container">
-      <div {...getRootProps({ className: "dropzone" })}>
+      <div {...getRootProps({ className: 'dropzone' })}>
         <input {...getInputProps()} />
         <div className="dropzone-field-description">
           {isUploading ? (
@@ -314,7 +339,7 @@ const FileUploader = ({
           ) : (
             <IconUpload />
           )}
-          <p>{__("Upload screenshot or your a file here")}</p>
+          <p>{__('Upload screenshot or your a file here')}</p>
         </div>
       </div>
       <aside className="dropzone-thumbs-container">{thumbs}</aside>
