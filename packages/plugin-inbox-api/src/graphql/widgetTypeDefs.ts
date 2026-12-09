@@ -234,7 +234,7 @@ export const mutations = ({ tickets, sales }) => `
   widgetsLeadIncreaseViewCount(formId: String!): JSON
   widgetsSendTypingInfo(conversationId: String!, text: String): String
 
-  widgetsTicketCustomersEdit(customerId: String, firstName: String, lastName: String, emails: [String], phones: [String], companyName: String): Customer
+  widgetsTicketCustomersEdit(customerId: String, firstName: String, lastName: String, emails: [String], phones: [String], companyName: String, siteCompanyName: String): Customer
 
   ${
     tickets

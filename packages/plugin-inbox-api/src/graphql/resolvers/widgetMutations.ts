@@ -29,6 +29,7 @@ import {
 import { validateWidgetTicketEdit } from '../../widgetTicketEdit';
 import { linkWidgetCustomerToCompany } from '../../widgetCompanyLink';
 import { resolveWidgetTicketCompanyIds } from '../../widgetTicketCompany';
+import { keepOnlySiteCompanyOnFirstEmail } from '../../widgetVisitorCompanies';
 
 import { AUTO_BOT_MESSAGES } from '../../models/definitions/constants';
 import EditorAttributeUtil from '@erxes/api-utils/src/editorAttributeUtils';
@@ -383,11 +384,19 @@ const widgetMutations = {
       emails?: string[];
       phones?: string[];
       companyName?: string;
+      siteCompanyName?: string | null;
     },
     { models, subdomain }: IContext,
   ) {
-    const { customerId, firstName, lastName, emails, phones, companyName } =
-      args;
+    const {
+      customerId,
+      firstName,
+      lastName,
+      emails,
+      phones,
+      companyName,
+      siteCompanyName,
+    } = args;
     if (!customerId) {
       throw new Error('Customer ID not found');
     }
@@ -485,6 +494,16 @@ const widgetMutations = {
         isRPC: true,
         defaultValue: null,
       });
+
+      // 이메일 없는 방문자에 이메일이 처음 저장되면 쌓인 회사는 사이트 회사 1개만 남긴다
+      // (저장이 성공한 뒤에만, 판단은 저장 전 기록 기준)
+      if (customer?._id) {
+        await keepOnlySiteCompanyOnFirstEmail(sendCoreMessage, subdomain, {
+          visitor: existingCustomer,
+          email: doc.primaryEmail,
+          siteCompanyName,
+        });
+      }
     }
 
     const linkCustomerId = customer?._id ? String(customer._id) : customerId;

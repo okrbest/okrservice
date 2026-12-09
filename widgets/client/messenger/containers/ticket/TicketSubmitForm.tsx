@@ -148,6 +148,8 @@ const TicketSubmitContainer = (props: Props) => {
         lastName: formData.lastName,
         emails: [formData.email],
         phones: [formData.phone],
+        // 이메일 없는 방문자에 이메일이 처음 생기면 이 회사 1개만 남긴다(widgetVisitorCompanies)
+        siteCompanyName: siteCompanyName(),
       },
     });
   };

@@ -245,6 +245,7 @@ const CUSTOMER_EDIT = gql`
     $emails: [String]
     $phones: [String]
     $companyName: String
+    $siteCompanyName: String
   ) {
     widgetsTicketCustomersEdit(
       customerId: $customerId
@@ -253,6 +254,7 @@ const CUSTOMER_EDIT = gql`
       emails: $emails
       phones: $phones
       companyName: $companyName
+      siteCompanyName: $siteCompanyName
     ) {
       _id
       firstName
