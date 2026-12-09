@@ -75,7 +75,13 @@ describe('CompanyDocsPanel', () => {
     expect(guide).toHaveTextContent(/HWP\/HWPX/);
     expect(guide).toHaveTextContent(/50MB/);
     expect(guide).toHaveTextContent(/Ready/);
-    expect(guide).toHaveTextContent(/personal information/);
+    expect(
+      screen.getByTestId('company-docs-privacy-warning'),
+    ).toHaveTextContent(/personal information|resident registration/);
+    expect(screen.getByTestId('company-docs-footer-note')).toHaveTextContent(
+      /bug fix or improvement|create a ticket/,
+    );
+    expect(screen.getByText(/Pilot service/)).toBeInTheDocument();
   });
 
   it('문서가 없으면 빈 상태 안내를 보여준다', async () => {

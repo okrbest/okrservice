@@ -45,8 +45,13 @@ const GUIDE_LINES = [
   'Only people at your company can see the list of uploaded documents, and anyone at your company can delete a document uploaded by mistake.',
   'PDF, Hangul (HWP/HWPX), Word, Excel, PowerPoint, text files and more, up to 50MB per file.',
   'Documents are used for answers once their status shows Ready, usually within a few minutes. Deleted documents stop being used from the next question.',
-  'Please do not upload documents containing personal information such as resident registration numbers or pay details.',
 ];
+
+const PRIVACY_GUIDE =
+  'Please do not upload documents containing personal information such as resident registration numbers or pay details.';
+
+const FOOTER_NOTE =
+  'If you need a bug fix or improvement, please create a ticket.';
 
 // 서버는 처리 실패 사유를 코드로 준다 (contracts/embed-company-docs-api.md)
 const PROCESSING_ERROR_LABEL: Record<string, string> = {
@@ -168,8 +173,26 @@ const CompanyDocsPanel: React.FC<Props> = ({
           padding: '14px 16px 6px',
         }}
       >
-        <strong style={{ fontSize: '14px', color: T.color.foreground }}>
+        <strong
+          style={{
+            fontSize: '14px',
+            color: T.color.foreground,
+            display: 'inline-flex',
+            alignItems: 'baseline',
+            gap: '6px',
+            flexWrap: 'wrap',
+          }}
+        >
           {__('Company documents')}
+          <span
+            style={{
+              fontSize: '11px',
+              fontWeight: 600,
+              color: T.color.mutedForeground,
+            }}
+          >
+            {__('(Pilot service)')}
+          </span>
         </strong>
         <button
           type="button"
@@ -210,6 +233,22 @@ const CompanyDocsPanel: React.FC<Props> = ({
                 {__(line)}
               </li>
             ))}
+            <li
+              data-testid="company-docs-privacy-warning"
+              style={{
+                marginTop: '6px',
+                marginBottom: '2px',
+                listStyle: 'disc',
+                padding: '6px 8px',
+                borderRadius: T.radius.sm,
+                background: '#fff4e5',
+                color: '#9a3412',
+                fontWeight: 700,
+                lineHeight: 1.45,
+              }}
+            >
+              {__(PRIVACY_GUIDE)}
+            </li>
           </ul>
           <div style={{ padding: '0 16px 10px' }}>
             <input
@@ -370,6 +409,19 @@ const CompanyDocsPanel: React.FC<Props> = ({
                 </button>
               </div>
             ))}
+            <p
+              data-testid="company-docs-footer-note"
+              style={{
+                margin: '12px 0 0',
+                padding: '10px 4px 4px',
+                fontSize: '12px',
+                color: T.color.mutedForeground,
+                lineHeight: 1.5,
+                borderTop: `1px solid ${T.color.border}`,
+              }}
+            >
+              {__(FOOTER_NOTE)}
+            </p>
           </div>
         </>
       )}
