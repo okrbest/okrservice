@@ -7,6 +7,7 @@ import {
   listenForCommonRequests,
   setErxesProperty,
 } from '../../widgetUtils';
+import { shouldUseFullScreenFrame } from './frameLayout';
 import { initHrBridge } from './hrBridge';
 declare const window: any;
 
@@ -73,15 +74,30 @@ if (isMobile) {
 }
 
 function renewViewPort() {
-  if (viewportMeta) {
-    document.getElementsByTagName('head')[0].removeChild(viewportMeta);
+  // 이미 viewport가 있으면 갈아끼우지 않는다.
+  // iOS 18(아이폰 16)에서 maximum-scale·user-scalable 교체는 레이아웃 너비를
+  // 넓게 되돌려, 420px 전체화면 규칙이 빠지고 패널이 모서리에만 남는다.
+  if (viewportMeta || document.querySelector('meta[name="viewport"]')) {
+    return;
   }
 
   newViewportMeta = document.createElement('meta');
   newViewportMeta.name = 'viewport';
   newViewportMeta.content =
-    'initial-scale=1, user-scalable=0, maximum-scale=1, width=device-width';
+    'width=device-width, initial-scale=1, viewport-fit=cover';
   document.getElementsByTagName('head')[0].appendChild(newViewportMeta);
+}
+
+function useFullScreenFrame(): boolean {
+  return shouldUseFullScreenFrame(navigator.userAgent, window.innerWidth);
+}
+
+function clearFrameInlineSize(frame: HTMLElement) {
+  frame.style.width = '';
+  frame.style.height = '';
+  frame.style.maxWidth = '';
+  frame.style.maxHeight = '';
+  frame.style.transition = '';
 }
 
 function revertViewPort() {
@@ -107,6 +123,9 @@ erxesWidgetContainer.id = ERXES_WIDGET_CONTAINER_ID;
 // messenger iframe container
 const messengerIframeContainer = document.createElement('div');
 messengerIframeContainer.className = 'erxes-messenger-frame';
+if (shouldUseFullScreenFrame(navigator.userAgent, window.innerWidth)) {
+  messengerIframeContainer.classList.add('erxes-phone-frame');
+}
 
 // create messenger iframe
 const messengerIframe = document.createElement('iframe');
@@ -333,9 +352,15 @@ window.addEventListener('message', async (event: MessageEvent) => {
       if (isVisible) {
         messengerIframeContainer.classList.add('erxes-messenger-shown');
         messengerIframeContainer.classList.remove('erxes-messenger-hidden');
-        // Deal mode: zoomed size on desktop; on mobile (≤420px) let CSS media query control size
-        const isNarrowViewport = window.innerWidth <= 420;
-        if (isDealMode && !isNarrowViewport) {
+        // 휴대폰·좁은 화면은 CSS가 화면을 채운다. 데스크톱 픽셀을 인라인으로 덮지 않는다.
+        const isNarrowViewport = useFullScreenFrame();
+        if (isNarrowViewport) {
+          messengerIframeContainer.classList.add('erxes-phone-frame');
+          clearFrameInlineSize(messengerIframeContainer);
+        } else {
+          messengerIframeContainer.classList.remove('erxes-phone-frame');
+        }
+        if (!isNarrowViewport && isDealMode) {
           // 160px = 하단 92 + 5240 헤더 60 + 여유 8 (헤더 가림 방지)
           messengerIframeContainer.style.width = `${zoomedWidthDeal()}px`;
           messengerIframeContainer.style.height =
@@ -345,12 +370,6 @@ window.addEventListener('message', async (event: MessageEvent) => {
             'min(1200px, calc(100vh - 160px))';
           messengerIframeContainer.style.transition =
             'width 0.3s, height 0.3s, max-width 0.3s, max-height 0.3s';
-        } else if (isDealMode && isNarrowViewport) {
-          messengerIframeContainer.style.width = '';
-          messengerIframeContainer.style.height = '';
-          messengerIframeContainer.style.maxWidth = '';
-          messengerIframeContainer.style.maxHeight = '';
-          messengerIframeContainer.style.transition = '';
         }
         // 위젯 헤더에 닫기 버튼이 있으므로, 열렸을 때 런처 X는 숨긴다
         launcher.style.backgroundImage = 'none';
@@ -405,7 +424,7 @@ window.addEventListener('message', (event: MessageEvent) => {
     const frameDiv = document.querySelector(
       '.erxes-messenger-shown',
     ) as HTMLElement | null;
-    const isNarrowViewport = window.innerWidth <= 420;
+    const isNarrowViewport = useFullScreenFrame();
     if (frameDiv && !isNarrowViewport) {
       if (data.zoom) {
         const zoomedWidth = isDealMode
