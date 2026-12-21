@@ -36,6 +36,7 @@ import {
 } from '@erxes/ui/src/utils/diagnosticTarget';
 import { setupPerformanceObserver } from '@erxes/ui/src/utils/perfObserver';
 import { setupLifecycleObserver } from '@erxes/ui/src/utils/lifecycleObserver';
+import { ensureDiagnosticReplay } from './diagnosticReplay';
 
 const MainLayout = asyncComponent(
   () =>
@@ -251,7 +252,9 @@ const Routes = ({ currentUser }: { currentUser: IUser }) => {
     if (currentUser?.diagnosticLoggingEnabled) {
       Sentry.setUser({ id: currentUser._id, email: currentUser.email });
       Sentry.setTag('diagnostic_target', true);
-      Sentry.getReplay()?.start();
+      ensureDiagnosticReplay(Sentry.getReplay(), (error) =>
+        Sentry.captureException(error),
+      );
     }
   }, [currentUser]);
 
