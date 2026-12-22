@@ -8,8 +8,18 @@ export const MENU_LIST_PATH = '/getMobileMenuList.do';
 /** 5240 세션 생존 확인(로그아웃 후에도 getMobileMenuList는 Result:[] 200을 줌) */
 export const SESSION_CHECK_PATH = '/chkLoginSession.do';
 
-// 5240 모바일도 권한 목록과 상관없이 늘 보여 주는 화면(모바일 메인 = 출퇴근 체크, 비밀번호 변경)
+// 메뉴 권한 목록과 상관없이 여는 화면.
+// 비밀번호 변경은 항상 허용한다. 출퇴근 체크(모바일 메인)는 5240 출퇴근 옵션으로 따로 판단한다.
 export const ALWAYS_ALLOWED_MENU_PATHS = ['/MobileMain.do', '/MobileChgPwd.do'];
+
+/** 출퇴근 체크 화면 */
+export const ATTENDANCE_CHECK_PATH = '/MobileMain.do';
+/** 5240 메인 화면 옵션 일괄 조회 — mobileChkYesNo, workChkYesNo */
+export const CONFIG_VALUE_MAIN_PATH = '/CFGConfigMgr.do';
+
+// 5240 main.js와 같은 기기 판별 목록. 이 목록에 있으면 PC, 없으면 모바일.
+const DESKTOP_PLATFORM_FILTER =
+  'win16|win32|win64|windows|mac|macintel|macintosh|x11|linux|linux i686|linux x86_64|ubuntu|fedora|debian|centos|red hat|suse|pop!_os|opensuse|linux mint|kali linux|arch linux|oracle solaris|freebsd|netbsd|openbsd|solaris|chrome os|ibm aix|oracle linux|xubuntu|freenos|zorin os|deepin|gentoo|elementary os|manjaro|mx linux|parrot os|raspberry pi os|solus';
 
 export type MenuPermissions = {
   /** 쓸 수 있는 화면 이름(신청 종류로 나뉘는 화면은 "화면|신청종류") */
@@ -135,15 +145,81 @@ const scopedKeyOf = (pathOrUrl: string, key: string): string | null => {
   return applCd ? scopedKey(key, applCd) : null;
 };
 
-/** 열어도 되는 메뉴인가 — 모바일 목록에 있을 때만 */
+/** 5240과 같이 navigator.platform으로 모바일 기기인지 본다 */
+export const isMobileDevicePlatform = (platform: string): boolean => {
+  if (!platform) {
+    return false;
+  }
+  return DESKTOP_PLATFORM_FILTER.indexOf(platform.toLowerCase()) < 0;
+};
+
+/**
+ * 출퇴근 체크 옵션 응답 → 버튼 표시 여부.
+ * 모바일 기기는 mobileChkYesNo(MOBILE_WORK_CHECK), PC는 workChkYesNo(MAIN_WORK_CHECK).
+ * YES일 때만 보이고, 조회 실패·값 누락·그 밖의 값은 숨긴다.
+ */
+export const parseAttendanceCheckAllowed = (
+  body: string,
+  platform: string,
+): boolean => {
+  let data: any;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    return false;
+  }
+
+  const result = data && data.result;
+  if (!result || typeof result !== 'object') {
+    return false;
+  }
+
+  const pick = (camel: string, upper: string) =>
+    result[camel] != null ? result[camel] : result[upper];
+  const value = isMobileDevicePlatform(platform)
+    ? pick('mobileChkYesNo', 'MOBILE_CHK_YES_NO')
+    : pick('workChkYesNo', 'WORK_CHK_YES_NO');
+
+  return String(value == null ? '' : value).trim() === 'YES';
+};
+
+/** 브리지로 출퇴근 체크 옵션을 받아 표시 여부를 만든다. 실패하면 숨김(false) */
+export const loadAttendanceCheckAllowed = async (
+  platform: string = typeof navigator !== 'undefined' ? navigator.platform : '',
+): Promise<boolean> => {
+  try {
+    const result = await requestHrBridge({
+      transport: 'kiwibox-bridge',
+      path: CONFIG_VALUE_MAIN_PATH,
+      method: 'POST',
+      form: { cmd: 'getConfigValueMain' },
+    });
+
+    return result.ok
+      ? parseAttendanceCheckAllowed(result.body, platform)
+      : false;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * 열어도 되는 메뉴인가 — 모바일 목록에 있을 때만.
+ * 출퇴근 체크는 옵션 조회 결과가 true일 때만 연다.
+ */
 export const isMenuAllowed = (
   pathOrUrl: string,
   permissions: MenuPermissions | null,
+  attendanceCheckAllowed = false,
 ): boolean => {
   const key = menuKey(pathOrUrl);
 
   if (!key) {
     return false;
+  }
+
+  if (key === menuKey(ATTENDANCE_CHECK_PATH)) {
+    return attendanceCheckAllowed;
   }
 
   if (ALWAYS_ALLOWED_KEYS.has(key)) {

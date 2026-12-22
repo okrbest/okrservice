@@ -3,7 +3,10 @@ import {
   ALWAYS_ALLOWED_MENU_PATHS,
   filterChatbotMenusByPermission,
   isMenuAllowed,
+  isMobileDevicePlatform,
+  loadAttendanceCheckAllowed,
   loadMenuPermissions,
+  parseAttendanceCheckAllowed,
   menuKey,
   menuOpenPath,
   parseMenuPermissions,
@@ -98,15 +101,20 @@ describe('isMenuAllowed', () => {
     expect(isMenuAllowed('/MobileLeaveAppl.do', null)).toBe(false);
   });
 
-  it('출퇴근 체크(모바일 메인)·비밀번호변경은 권한 목록과 상관없이 연다', () => {
+  it('비밀번호변경은 권한 목록과 상관없이 연다', () => {
     expect(ALWAYS_ALLOWED_MENU_PATHS).toEqual([
       '/MobileMain.do',
       '/MobileChgPwd.do',
     ]);
-    expect(isMenuAllowed('/MobileMain.do', null)).toBe(true);
     expect(
       isMenuAllowed('/MobileChgPwd.do', parseMenuPermissions(menuListBody([]))),
     ).toBe(true);
+  });
+
+  it('출퇴근 체크는 출퇴근 옵션이 허용일 때만 연다', () => {
+    expect(isMenuAllowed('/MobileMain.do', null, true)).toBe(true);
+    expect(isMenuAllowed('/MobileMain.do', null, false)).toBe(false);
+    expect(isMenuAllowed('/MobileMain.do', null)).toBe(false);
   });
 
   it('챗봇 메뉴의 경로가 모두 화면 이름을 가진다(비교 가능)', () => {
@@ -301,6 +309,76 @@ describe('probeHrSessionAlive', () => {
   });
 });
 
+describe('출퇴근 체크 옵션 (getConfigValueMain)', () => {
+  const bridge = requestHrBridge as jest.Mock;
+  const body = (mobileChkYesNo: unknown, workChkYesNo: unknown) =>
+    JSON.stringify({ result: { mobileChkYesNo, workChkYesNo } });
+
+  afterEach(() => bridge.mockReset());
+
+  it('5240과 같은 기준으로 모바일·PC 기기를 나눈다', () => {
+    expect(isMobileDevicePlatform('MacIntel')).toBe(false);
+    expect(isMobileDevicePlatform('Win32')).toBe(false);
+    expect(isMobileDevicePlatform('Linux x86_64')).toBe(false);
+    expect(isMobileDevicePlatform('iPhone')).toBe(true);
+    expect(isMobileDevicePlatform('Linux armv8l')).toBe(true);
+    expect(isMobileDevicePlatform('')).toBe(false);
+  });
+
+  it('모바일 기기는 MOBILE_CHK_YES_NO가 YES일 때만 보인다', () => {
+    expect(parseAttendanceCheckAllowed(body('YES', 'NO'), 'iPhone')).toBe(true);
+    expect(parseAttendanceCheckAllowed(body('NO', 'YES'), 'iPhone')).toBe(
+      false,
+    );
+  });
+
+  it('PC는 WORK_CHK_YES_NO가 YES일 때만 보인다', () => {
+    expect(parseAttendanceCheckAllowed(body('NO', 'YES'), 'MacIntel')).toBe(
+      true,
+    );
+    expect(parseAttendanceCheckAllowed(body('YES', 'NO'), 'MacIntel')).toBe(
+      false,
+    );
+  });
+
+  it('값이 없거나 응답이 이상하면 숨긴다', () => {
+    expect(
+      parseAttendanceCheckAllowed(JSON.stringify({ result: {} }), 'iPhone'),
+    ).toBe(false);
+    expect(parseAttendanceCheckAllowed('<html>login</html>', 'MacIntel')).toBe(
+      false,
+    );
+    expect(parseAttendanceCheckAllowed(JSON.stringify({}), 'MacIntel')).toBe(
+      false,
+    );
+  });
+
+  it('getConfigValueMain으로 조회하고, 브리지 실패면 숨긴다', async () => {
+    bridge.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: body('YES', 'YES'),
+    });
+    expect(await loadAttendanceCheckAllowed('iPhone')).toBe(true);
+    expect(bridge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: '/CFGConfigMgr.do',
+        form: { cmd: 'getConfigValueMain' },
+      }),
+    );
+
+    bridge.mockResolvedValueOnce({
+      ok: false,
+      status: 0,
+      body: 'bridge: path not allowed',
+    });
+    expect(await loadAttendanceCheckAllowed('iPhone')).toBe(false);
+
+    bridge.mockRejectedValueOnce(new Error('no parent bridge available'));
+    expect(await loadAttendanceCheckAllowed('MacIntel')).toBe(false);
+  });
+});
+
 describe('메뉴 권한 — 모바일만 (전수)', () => {
   it('모바일 목록에 없으면 열리지 않는다', () => {
     const empty = parseMenuPermissions(menuListBody([]));
@@ -310,20 +388,19 @@ describe('메뉴 권한 — 모바일만 (전수)', () => {
           (path) => menuKey(path) === menuKey(menu.path),
         )
       ) {
-        expect(isMenuAllowed(menu.path, empty)).toBe(true);
+        expect(isMenuAllowed(menu.path, empty, true)).toBe(true);
         return;
       }
-      expect(isMenuAllowed(menu.path, empty)).toBe(false);
+      expect(isMenuAllowed(menu.path, empty, true)).toBe(false);
     });
   });
 
-  it('조회 실패(null)면 항상 허용 두 화면만 열린다', () => {
+  it('조회 실패(null)면 비밀번호변경만 열리고, 출퇴근 체크는 옵션에 따른다', () => {
     CHATBOT_MENUS.forEach((menu) => {
-      const always = ALWAYS_ALLOWED_MENU_PATHS.some(
-        (path) => menuKey(path) === menuKey(menu.path),
-      );
-      expect(isMenuAllowed(menu.path, null)).toBe(always);
+      const password = menuKey(menu.path) === menuKey('/MobileChgPwd.do');
+      expect(isMenuAllowed(menu.path, null, false)).toBe(password);
     });
+    expect(isMenuAllowed('/MobileMain.do', null, true)).toBe(true);
   });
 });
 

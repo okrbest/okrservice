@@ -1053,6 +1053,72 @@ describe('initHrBridge', () => {
     });
   });
 
+  describe('/CFGConfigMgr.do', () => {
+    it('getConfigValueMain 조회는 실행한다', async () => {
+      dispatchRequest(
+        iframe,
+        request(
+          {
+            path: '/CFGConfigMgr.do',
+            method: 'POST',
+            form: { cmd: 'getConfigValueMain' },
+          },
+          'cfg-1',
+        ),
+      );
+      await flush();
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://kiwibox.example.com/CFGConfigMgr.do',
+        expect.objectContaining({ body: 'cmd=getConfigValueMain' }),
+      );
+    });
+
+    it('저장 cmd와 추가 파라미터는 거부한다', async () => {
+      dispatchRequest(
+        iframe,
+        request(
+          {
+            path: '/CFGConfigMgr.do',
+            method: 'POST',
+            form: { cmd: 'saveCFGConfigMgrDetail' },
+          },
+          'cfg-2',
+        ),
+      );
+      dispatchRequest(
+        iframe,
+        request(
+          {
+            path: '/CFGConfigMgr.do',
+            method: 'POST',
+            form: { cmd: 'getConfigValueMain', ssnStaffId: 'OTHER' },
+          },
+          'cfg-3',
+        ),
+      );
+      await flush();
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(replyMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          callId: 'cfg-2',
+          ok: false,
+          body: 'bridge: cmd not allowed',
+        }),
+        WIDGET_ORIGIN,
+      );
+      expect(replyMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          callId: 'cfg-3',
+          ok: false,
+          body: 'bridge: param key not allowed',
+        }),
+        WIDGET_ORIGIN,
+      );
+    });
+  });
+
   // 챗봇 HR 메뉴 권한 — 로그인 세션 본인의 모바일 메뉴 목록(권한 그룹·사용 여부)만 돌려주는 경로
   describe('/getMobileMenuList.do', () => {
     it('파라미터 없이 부르면 실행한다', async () => {

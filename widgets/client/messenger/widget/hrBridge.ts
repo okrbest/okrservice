@@ -67,6 +67,8 @@ const ALLOWED_PATHS = [
   // 챗봇 iframe 세션 생존 확인 — 로그아웃 후 getMobileMenuList가 Result:[](200)라
   // 만료로 안 보이던 문제 보완(파라미터 없음만)
   '/chkLoginSession.do',
+  // 챗봇 출퇴근 체크 버튼 표시 — 메인 화면 옵션(mobileChkYesNo·workChkYesNo) 조회만
+  '/CFGConfigMgr.do',
 ];
 
 // hr-year-end-tax: 연말정산 컨트롤러가 연도별 분리 — endpoint 6개 × 지원연도(2022~2025)만
@@ -108,6 +110,8 @@ const CMD_ALLOWLIST: Record<string, string[]> = {
   '/LONLoanReqstListMgr.do': ['getLONLoanReqstListMgrList1'],
   // 홈 경로에는 팀·회사 단위 위젯 조회가 함께 있다 — 본인 월 근무시간 하나만(teamplgpt specs/019)
   '/Home.do': ['getHomeWorkStatusBarWidgetMap'],
+  // 옵션 저장·삭제 cmd는 막고 메인 옵션 조회만 허용
+  '/CFGConfigMgr.do': ['getConfigValueMain'],
 };
 
 // YTA 경로는 연도를 뗀 컨트롤러명 기준 cmd allowlist
@@ -217,6 +221,7 @@ const ALLOWED_PARAM_KEYS: Record<string, string[]> = {
   '/Home.do': ['cmd', 'searchYmd', 'cmmSearchStaffId'],
   '/getMobileMenuList.do': [],
   '/chkLoginSession.do': [],
+  '/CFGConfigMgr.do': ['cmd'],
 };
 
 function areParamKeysAllowed(
