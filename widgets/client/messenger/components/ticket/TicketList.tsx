@@ -1,4 +1,4 @@
-import * as classNames from 'classnames';
+import classNames from 'classnames';
 import * as React from 'react';
 import dayjs from 'dayjs';
 import { motion } from 'framer-motion';
@@ -245,10 +245,16 @@ const TicketList: React.FC<Props> = ({
         })
       : tickets;
 
+    // 비어 있어도 탭은 남긴다 — 직접 접수한 티켓이 없는 사람도 회사 티켓으로 넘어갈 수 있게
     if (!tickets || tickets.length === 0) {
-      return renderEmptyState(
-        String(__('No tickets found')),
-        String(__("You haven't submitted any tickets yet.")),
+      return (
+        <div className="tl-screen">
+          {renderListHeader(0)}
+          {renderEmptyState(
+            String(__('No tickets found')),
+            String(__("You haven't submitted any tickets yet.")),
+          )}
+        </div>
       );
     }
 
