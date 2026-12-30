@@ -257,6 +257,458 @@ interface BridgeReply {
   body: string;
 }
 
+// ─── 조직원 조회 (teamplgpt specs/025 홈 판정 + specs/026 메뉴 판정, 026 contracts/bridge-menu-decision.md) ───
+// 사번 칸이 "$TEAM_MEMBER:이름|직위|소속|항목"이면 5240 세션 기준 조회로만 판정한다.
+//  - 홈 판정: 5240 홈이 팀장에게 조직원을 보여 줄 때 쓰는 두 조회(팀장 여부·팀장 조직원 목록)를 값 없이.
+//  - 메뉴 판정: "내 메뉴 목록"(세션 본인 권한그룹 메뉴)에서 부서장 그룹의 그 항목 메뉴를 확인한 뒤에만,
+//    그 메뉴 코드로 5240 "볼 수 있는 직원 목록"(월별근무시간현황 조회 — 5240 권한 함수가 거름)을 받는다.
+// 5240 서버는 메뉴 보유를 검사하지 않으므로 메뉴 확인이 범위 조회의 문지기다(026 D10, research R13).
+// 페이지 DOM(#searchUserId)·요청 값·이전 판정은 쓰지 않는다. 불확실하면 항상 거절(fail-closed).
+// teamplgpt 서버(_shared/teamMember.js)·브리지(teamplgpt-hr-bridge.js)와 같은 규칙 — 세 곳을 같이 고친다.
+const TEAM_PREFIX = '$TEAM_MEMBER:';
+const TEAM_DENIED = 'bridge: team member denied';
+// 이 항목의 메뉴가 없음 — 대상을 보기 전에 메뉴 보유만으로 정해진다(대상 존재를 드러내지 않음)
+const TEAM_ITEM_DENIED = 'bridge: team member item denied';
+const TEAM_AMBIGUOUS = 'bridge: team member ambiguous ';
+const TEAM_AMBIGUOUS_FINAL = 'bridge: team member ambiguous final';
+// eslint-disable-next-line no-control-regex
+const TEAM_FIELD_FORBIDDEN = /[$:|\u0000-\u001f\u007f]/;
+const TEAM_ITEMS = [
+  'annual_leave_balance',
+  'leave_requests',
+  'timesheet',
+  'work_status',
+  'work_hours',
+  'work_calendar',
+  'overtime',
+  'overtime_limit',
+];
+interface TeamRoute {
+  path: string;
+  cmd: string | null;
+  item: string;
+  home: boolean; // 홈 판정으로도 대상 확인
+  menus: string[]; // 필요한 5240 메뉴 프로그램(하나라도 보유)
+}
+// (경로, cmd, 항목) 표 — teamplgpt 브리지·서버와 같다(export는 동기화 테스트용)
+export const TEAM_ROUTES: TeamRoute[] = [
+  {
+    path: '/TAADclzVcatnList.do',
+    cmd: 'getTAADclzVcatnList1',
+    item: 'annual_leave_balance',
+    home: true,
+    menus: ['TAA-0490'],
+  },
+  {
+    path: '/TAADclzVcatnList.do',
+    cmd: 'getTAADclzVcatnList2',
+    item: 'leave_requests',
+    home: false,
+    menus: ['TAA-0490'],
+  },
+  {
+    path: '/TAAWrkTimeStatusMgr.do',
+    cmd: 'getTAAWrkTimeStatusMgrList',
+    item: 'timesheet',
+    home: false,
+    menus: ['TAA-0340', 'TAA-1410', 'TAA-0090'],
+  },
+  {
+    path: '/TAAWrkTimeStatusMgr.do',
+    cmd: 'getTAAWrkTimeStatusMgrList',
+    item: 'work_status',
+    home: false,
+    menus: ['TAA-1410', 'TAA-0090'],
+  },
+  {
+    path: '/Home.do',
+    cmd: 'getHomeWorkStatusBarWidgetMap',
+    item: 'work_hours',
+    home: false,
+    menus: ['TAA-0810', 'TAA-0820'],
+  },
+  {
+    path: '/Home.do',
+    cmd: 'getHomeWorkStatusBarWidgetMap',
+    item: 'work_status',
+    home: false,
+    menus: ['TAA-0810', 'TAA-0820'],
+  },
+  {
+    path: '/TAADclzWorkSearchCldr.do',
+    cmd: 'getTAADclzWorkSearchCldr',
+    item: 'work_calendar',
+    home: false,
+    menus: ['TAA-0730'],
+  },
+  {
+    path: '/getMBLDclzWorkOtSchdul.do',
+    cmd: null,
+    item: 'overtime',
+    home: true,
+    menus: ['TAA-0770'],
+  },
+  {
+    path: '/getMBLDclzWorkOtSchdul.do',
+    cmd: null,
+    item: 'overtime_limit',
+    home: true,
+    menus: ['TAA-0770'],
+  },
+  {
+    path: '/getMBLDclzWorkOtSchdulPerson.do',
+    cmd: null,
+    item: 'overtime',
+    home: false,
+    menus: ['TAA-0770'],
+  },
+];
+// 부서장 권한그룹(부서장 Head Service). 인사·관리자 그룹 메뉴는 인정하지 않는다(teamplgpt specs/026 D12)
+const MANAGER_GROUP_CODES = ['89'];
+const MANAGER_CHECK_URL = '/Home.do?cmd=getHomeManagerChkMap';
+const MANAGER_MEMBERS_URL = '/Home.do?cmd=getHomeManagerOrgMemberList';
+const MENU_LIST_URL = '/getSubLowMenuList.do';
+const SCOPE_URL = '/TAADclzWorkSchdulDay.do?cmd=getTAADclzWorkSchdulDayList';
+const MENU_CD_RE = /^[0-9A-Za-z-]{1,30}$/;
+// 메뉴 목록 조회 실패 표시(미보유와 구분 — teamplgpt 코드 리뷰 026 M-1). MENU_CD_RE를 통과할 수 없는 값
+const MENU_LOOKUP_FAILED = '#menu-lookup-failed';
+// 조직원 요청에 허용하는 form 키 — teamplgpt 서버 handler가 실제로 보내는 키만(보안 리뷰 026 M-2).
+// 연장근무·/Home.do는 ALLOWED_PARAM_KEYS가 이미 제한한다
+const TEAM_PARAM_KEYS: Record<string, string[]> = {
+  '/TAADclzVcatnList.do': [
+    'activeTab',
+    'chkAppYn',
+    'cmd',
+    'cmmSearchStaffId',
+    'gubun',
+    'searchBaseYmd',
+    'searchEymdFy',
+    'searchEymdLv',
+    'searchLeavCd',
+    'searchSymdFy',
+    'searchSymdLv',
+    'staffId',
+    'wkareaCd',
+  ],
+  '/TAAWrkTimeStatusMgr.do': [
+    'cmd',
+    'cmmSearchStaffId',
+    'searchBaseEYmd',
+    'searchBaseSYmd',
+    'searchEYmd',
+    'searchSYmd',
+  ],
+  '/TAADclzWorkSearchCldr.do': [
+    'cmd',
+    'cmmSearchStaffId',
+    'searchBaseYmd',
+    'searchEYmd',
+    'searchId',
+    'searchSYmd',
+    'searchYm',
+  ],
+};
+
+function areTeamParamKeysAllowed(
+  path: string,
+  formObj: Record<string, unknown>,
+): boolean {
+  if (!hasOwn(TEAM_PARAM_KEYS, path)) return true;
+  const allowed = TEAM_PARAM_KEYS[path];
+  return Object.keys(formObj).every((key) => allowed.indexOf(key) !== -1);
+}
+
+interface TeamTarget {
+  name: string;
+  position: string;
+  org: string;
+  item: string;
+}
+
+type TeamDecision = { staffId: string } | { body: string };
+
+function normalizeName(v: unknown): string {
+  let s = String(v);
+  if (typeof (s as any).normalize === 'function')
+    s = (s as any).normalize('NFC'); // 자모 분리 입력(헌장 VII)
+  return s.replace(/^\s+|\s+$/g, '').replace(/\s+/g, ' ');
+}
+
+// 마커 → 대상. 형식이 틀리거나 정규화 결과가 원문과 다르면 null
+function parseTeamMarker(value: unknown): TeamTarget | null {
+  if (typeof value !== 'string' || value.indexOf(TEAM_PREFIX) !== 0)
+    return null;
+  const parts = value.slice(TEAM_PREFIX.length).split('|');
+  if (parts.length !== 4) return null; // 025 3칸 마커(항목 없음)는 받지 않는다
+  if (TEAM_ITEMS.indexOf(parts[3]) === -1) return null;
+  for (const p of parts.slice(0, 3)) {
+    if (TEAM_FIELD_FORBIDDEN.test(p) || p.length > 30) return null;
+    if (normalizeName(p) !== p) return null;
+  }
+  if (parts[0] === '') return null;
+  return { name: parts[0], position: parts[1], org: parts[2], item: parts[3] };
+}
+
+function findTeamRoute(
+  path: string,
+  formObj: Record<string, unknown>,
+  item: string,
+): TeamRoute | null {
+  const hasCmd = hasOwn(formObj, 'cmd');
+  for (const r of TEAM_ROUTES) {
+    if (r.path !== path || r.item !== item) continue;
+    if (r.cmd === null ? !hasCmd : hasCmd && String(formObj.cmd) === r.cmd)
+      return r;
+  }
+  return null;
+}
+
+// 범위 조회 기준 연-월(브라우저 현재 날짜 기준, offset 개월 전)
+function yearMonth(offset: number): string {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - offset);
+  const m = d.getMonth() + 1;
+  return `${d.getFullYear()}-${m < 10 ? `0${m}` : String(m)}`;
+}
+
+// STAFF_ID 기준 합치기(같은 사람은 한 명)
+function unionMembers(a: any[], b: any[]): any[] {
+  const seen: Record<string, boolean> = {};
+  const out: any[] = [];
+  for (const r of a.concat(b)) {
+    const id = String(pick(r, 'staffId'));
+    if (hasOwn(seen, id)) continue;
+    seen[id] = true;
+    out.push(r);
+  }
+  return out;
+}
+
+// 응답 객체에서 키를 대소문자·밑줄 무관하게 찾는다(managerYn|MANAGER_YN …)
+function pick(obj: unknown, name: string): any {
+  if (!obj || typeof obj !== 'object') return undefined;
+  const want = name.toLowerCase();
+  for (const k of Object.keys(obj as object)) {
+    if (k.replace(/_/g, '').toLowerCase() === want) return (obj as any)[k];
+  }
+  return undefined;
+}
+
+// 이름(+직위·소속) 완전 일치. 같은 사람이 두 번 오면 한 명으로 센다. staffId 빈 행은 무효
+function matchMembers(rows: unknown[], target: TeamTarget): any[] {
+  const seen: Record<string, boolean> = {};
+  const out: any[] = [];
+  for (const r of rows) {
+    const id = pick(r, 'staffId');
+    if (id === undefined || id === null || String(id).replace(/\s/g, '') === '')
+      continue;
+    if (normalizeName(pick(r, 'staffNm') || '') !== target.name) continue;
+    if (
+      target.position &&
+      normalizeName(pick(r, 'posNm') || '') !== target.position
+    )
+      continue;
+    if (target.org && normalizeName(pick(r, 'orgNm') || '') !== target.org)
+      continue;
+    if (hasOwn(seen, String(id))) continue;
+    seen[String(id)] = true;
+    out.push(r);
+  }
+  return out;
+}
+
+// 내부 ID·사번 칸(staffId·STAFF_NO·workStaffId·preStaffId …) — 키 끝이 staffid/staffno
+function isIdKey(key: string): boolean {
+  const k = key.replace(/_/g, '').toLowerCase();
+  return k.slice(-7) === 'staffid' || k.slice(-7) === 'staffno'; // es5 타깃 — endsWith 대신
+}
+
+// 조직원 응답 정리(teamplgpt specs/025 보안 리뷰 M-1·L-2): 대상 행의 내부 ID가 판정한 ID와 다르면
+// null(거절), 같으면 내부 ID·사번 칸을 모두 지운 새 값. 원본은 바꾸지 않는다
+function scrubTeamValue(value: unknown, staffId: string): unknown {
+  if (Array.isArray(value)) {
+    const arr: unknown[] = [];
+    for (const item of value) {
+      const scrubbed = scrubTeamValue(item, staffId);
+      if (scrubbed === null && item !== null) return null; // 원래 null 원소는 그대로 둔다
+      arr.push(scrubbed);
+    }
+    return arr;
+  }
+  if (!value || typeof value !== 'object') return value;
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(value as object)) {
+    const v = (value as any)[k];
+    if (isIdKey(k)) {
+      const isTargetKey = k.replace(/_/g, '').toLowerCase() === 'staffid';
+      if (
+        isTargetKey &&
+        v !== null &&
+        v !== undefined &&
+        String(v) !== '' &&
+        String(v) !== staffId
+      ) {
+        return null;
+      }
+      continue;
+    }
+    const child = scrubTeamValue(v, staffId);
+    if (child === null && v !== null) return null;
+    out[k] = child;
+  }
+  return out;
+}
+
+// 판정용 조회 — 본문은 브리지가 만든 값뿐(빈 본문·menuKind·searchYm+보유 메뉴코드). 실패·JSON 아님은 null
+function postDecision(
+  hrBase: string,
+  url: string,
+  body: string,
+): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  return fetch(hrBase + url, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+    signal: controller.signal,
+  })
+    .then((response) =>
+      response.text().then((text) => {
+        if (!response.ok) return null;
+        try {
+          return JSON.parse(text);
+        } catch {
+          return null;
+        }
+      }),
+    )
+    .catch(() => null)
+    .then((result) => {
+      clearTimeout(timer);
+      return result;
+    });
+}
+
+// 홈 판정 — 팀장이면 홈 팀장 조직원 목록 행 배열, 아니거나 실패면 null
+function homeMembers(hrBase: string): Promise<any[] | null> {
+  return postDecision(hrBase, MANAGER_CHECK_URL, '').then((chk) => {
+    const map = chk ? pick(chk, 'map') : null;
+    if (pick(map, 'managerYn') !== 'Y') return null;
+    return postDecision(hrBase, MANAGER_MEMBERS_URL, '').then((list) => {
+      const rows = list ? pick(list, 'DATA') : null;
+      return Array.isArray(rows) ? rows : null;
+    });
+  });
+}
+
+// 세션 기준 내 메뉴 목록(직원용·업무담당자용)에서 부서장 그룹의 허용 프로그램 메뉴 코드.
+// 메뉴코드 / 없음 null / 두 목록 모두 조회 실패 MENU_LOOKUP_FAILED
+function ownedMenuCd(hrBase: string, progs: string[]): Promise<string | null> {
+  return Promise.all([
+    postDecision(hrBase, MENU_LIST_URL, 'menuKind=menu01'),
+    postDecision(hrBase, MENU_LIST_URL, 'menuKind=menu02'),
+  ]).then((lists) => {
+    if (!lists.some((l) => l && Array.isArray(pick(l, 'result'))))
+      return MENU_LOOKUP_FAILED;
+    for (const prog of progs) {
+      for (const list of lists) {
+        const rows = list ? pick(list, 'result') : null;
+        if (!Array.isArray(rows)) continue;
+        for (const r of rows) {
+          const menuCd = pick(r, 'menuCd');
+          if (MANAGER_GROUP_CODES.indexOf(String(pick(r, 'grpCd'))) === -1)
+            continue;
+          if (String(pick(r, 'progCd')) !== prog) continue;
+          if (typeof menuCd === 'string' && MENU_CD_RE.test(menuCd))
+            return menuCd;
+        }
+      }
+    }
+    return null;
+  });
+}
+
+// 그 메뉴로 5240이 보여 주는 직원 목록(offset 개월 전) — 실패·형식 이상이면 null(빈 목록 []과 구분 — 보안 리뷰 026 M-1)
+function scopeMembers(
+  hrBase: string,
+  menuCd: string,
+  offset: number,
+): Promise<any[] | null> {
+  const body = `searchYm=${yearMonth(offset)}&ActiveMenuCd=${encodeURIComponent(menuCd)}`;
+  return postDecision(hrBase, SCOPE_URL, body).then((res) => {
+    const rows = res ? pick(res, 'DATA') : null;
+    return Array.isArray(rows) ? rows : null;
+  });
+}
+
+// 이번 달 → 지난달 범위에서 대상 찾기. 범위 조회가 한 번이라도 실패하면 null(fail-closed)
+function scopeMatch(
+  hrBase: string,
+  menuCd: string,
+  target: TeamTarget,
+): Promise<any[] | null> {
+  return scopeMembers(hrBase, menuCd, 0).then((rows) => {
+    if (rows === null) return null;
+    const found = matchMembers(rows, target);
+    if (found.length) return found;
+    return scopeMembers(hrBase, menuCd, 1).then((prev) =>
+      prev === null ? null : matchMembers(prev, target),
+    );
+  });
+}
+
+function verdict(found: any[], target: TeamTarget): TeamDecision {
+  if (found.length === 1) return { staffId: String(pick(found[0], 'staffId')) };
+  if (found.length === 0) return { body: TEAM_DENIED };
+  if (target.position || target.org) return { body: TEAM_AMBIGUOUS_FINAL };
+  const brief = found.map((r) => ({
+    posNm: String(pick(r, 'posNm') || ''),
+    orgNm: String(pick(r, 'orgNm') || ''),
+  }));
+  return { body: TEAM_AMBIGUOUS + JSON.stringify(brief) };
+}
+
+// → {staffId} 허용 / {body} 거부. 요청마다 새로 판정하고 결과를 저장하지 않는다(contracts §3)
+// 한 갈래(메뉴 목록·범위 조회)가 실패하면 그 갈래는 후보 없음 — 홈 항목은 홈 판정 결과만, 그 밖은 거절
+function decideTeamMember(
+  hrBase: string,
+  target: TeamTarget,
+  route: TeamRoute,
+): Promise<TeamDecision> {
+  let homeFound: any[] = [];
+  const start: Promise<void> = route.home
+    ? homeMembers(hrBase).then((rows) => {
+        if (rows) homeFound = matchMembers(rows, target);
+      })
+    : Promise.resolve();
+  const homeOnly = (): TeamDecision =>
+    route.home ? verdict(homeFound, target) : { body: TEAM_DENIED };
+  return start
+    .then(() => ownedMenuCd(hrBase, route.menus))
+    .then((menuCd): TeamDecision | Promise<TeamDecision> => {
+      if (menuCd === MENU_LOOKUP_FAILED) return homeOnly();
+      if (!menuCd)
+        return route.home
+          ? verdict(homeFound, target)
+          : { body: TEAM_ITEM_DENIED };
+      return scopeMatch(hrBase, menuCd, target).then(
+        (menuFound): TeamDecision | Promise<TeamDecision> => {
+          if (menuFound === null) return homeOnly();
+          if (menuFound.length || route.home)
+            return verdict(unionMembers(homeFound, menuFound), target);
+          // 그 달·지난달 근무 기록이 없는 직원 — 메뉴를 가진 조직장이면 홈 팀장 목록으로 보완(plan P2)
+          return homeMembers(hrBase).then((rows) =>
+            verdict(rows ? matchMembers(rows, target) : [], target),
+          );
+        },
+      );
+    })
+    .catch((): TeamDecision => ({ body: TEAM_DENIED }));
+}
+
 /**
  * kiwibox 내부 STAFF_ID 조회 (작업지시서 §1.4).
  * main.jsp에 #searchUserId가 2개 존재(2044 값 있음 / 2176 빈 값) —
@@ -326,7 +778,6 @@ export function initHrBridge(iframe: HTMLIFrameElement): void {
       return;
     }
 
-    const form = new URLSearchParams();
     const formObj: Record<string, unknown> = spec.form || {};
 
     if (!isCmdAllowed(spec.path, formObj)) {
@@ -374,8 +825,10 @@ export function initHrBridge(iframe: HTMLIFrameElement): void {
       return;
     }
 
+    // 값 검사 — 금지 값, 사번 칸은 본인 표시 또는 (같은 하나의) 조직원 표시만
+    let staffValue: string | null = null;
     for (const key of Object.keys(formObj)) {
-      let value = String(formObj[key]);
+      const value = String(formObj[key]);
       if (
         hasOwn(FORBIDDEN_PARAM_VALUES, key) &&
         FORBIDDEN_PARAM_VALUES[key].indexOf(value) !== -1
@@ -387,7 +840,10 @@ export function initHrBridge(iframe: HTMLIFrameElement): void {
         });
         return;
       }
-      if (STAFF_PARAM_KEYS.indexOf(key) !== -1 && value !== SELF_MARKER) {
+      if (STAFF_PARAM_KEYS.indexOf(key) === -1) continue;
+      const validMarker =
+        value === SELF_MARKER || parseTeamMarker(value) !== null;
+      if (!validMarker || (staffValue !== null && value !== staffValue)) {
         reply(callId, {
           ok: false,
           status: 0,
@@ -395,43 +851,101 @@ export function initHrBridge(iframe: HTMLIFrameElement): void {
         });
         return;
       }
-      if (value === SELF_MARKER) {
-        const staffId = resolveStaffId();
-        if (!staffId) {
-          reply(callId, {
-            ok: false,
-            status: 0,
-            body: 'bridge: staffId not found',
-          });
-          return;
-        }
-        value = staffId; // self 강제 — 페이지 컨텍스트의 본인 STAFF_ID만
-      }
-      form.append(key, value);
+      staffValue = value;
     }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    // 조직원 조회 — 근태·휴가 경로에서만, 5240 세션 기준 판정을 통과해야 실행한다
+    const target = staffValue === null ? null : parseTeamMarker(staffValue);
+    if (target) {
+      const route = findTeamRoute(spec.path, formObj, target.item);
+      // 팀장 조직원 조회 기능 스위치(teamplgpt specs/026 T040) — erxesSettings.messenger.teamLeaderLookup이
+      // 정확히 true일 때만. 켜도 판정은 5240 세션 기준이라 스위치로 권한이 늘지 않는다
+      const teamLeaderLookup =
+        window.erxesSettings?.messenger?.teamLeaderLookup === true;
+      if (
+        !teamLeaderLookup ||
+        !route ||
+        !areTeamParamKeysAllowed(spec.path, formObj)
+      ) {
+        reply(callId, { ok: false, status: 0, body: TEAM_DENIED });
+        return;
+      }
+      decideTeamMember(hrBase, target, route).then((decision) => {
+        if ('staffId' in decision) {
+          send(decision.staffId, true);
+          return;
+        }
+        reply(callId, { ok: false, status: 0, body: decision.body });
+      });
+      return;
+    }
 
-    fetch(hrBase + spec.path, {
-      method: 'POST',
-      credentials: 'same-origin', // JSESSIONID 자동 동반 — 세션은 페이지 밖으로 안 나감
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: form.toString(),
-      signal: controller.signal,
-    })
-      .then((response) =>
-        response.text().then((body) => {
-          reply(callId, { ok: response.ok, status: response.status, body });
-        }),
-      )
-      .catch((e: Error) => {
+    let selfId: string | null = null;
+    if (staffValue === SELF_MARKER) {
+      selfId = resolveStaffId();
+      if (!selfId) {
         reply(callId, {
           ok: false,
           status: 0,
-          body: `bridge: fetch failed - ${e.message}`,
+          body: 'bridge: staffId not found',
         });
+        return;
+      }
+    }
+    send(selfId); // self 강제 — 페이지 컨텍스트의 본인 STAFF_ID만
+
+    // 사번 칸의 표시(본인·조직원)를 staffId로 바꿔 원래 요청을 실행하고 회신한다.
+    // 조직원 조회(team)면 응답이 그 사람 것인지 확인하고 내부 ID·사번 칸을 지운다(JSON이 아니면 그대로)
+    function send(staffId: string | null, team = false): void {
+      const form = new URLSearchParams();
+      for (const key of Object.keys(formObj)) {
+        const value =
+          STAFF_PARAM_KEYS.indexOf(key) !== -1
+            ? String(staffId)
+            : String(formObj[key]);
+        form.append(key, value);
+      }
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+
+      fetch(hrBase + spec.path, {
+        method: 'POST',
+        credentials: 'same-origin', // JSESSIONID 자동 동반 — 세션은 페이지 밖으로 안 나감
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: form.toString(),
+        signal: controller.signal,
       })
-      .then(() => clearTimeout(timer));
+        .then((response) =>
+          response.text().then((text) => {
+            let body = text;
+            if (team) {
+              let parsed: unknown = null;
+              try {
+                parsed = JSON.parse(text);
+              } catch {
+                parsed = null;
+              }
+              if (parsed !== null) {
+                const scrubbed = scrubTeamValue(parsed, String(staffId));
+                if (scrubbed === null) {
+                  reply(callId, { ok: false, status: 0, body: TEAM_DENIED });
+                  return;
+                }
+                body = JSON.stringify(scrubbed);
+              }
+            }
+            reply(callId, { ok: response.ok, status: response.status, body });
+          }),
+        )
+        .catch((e: Error) => {
+          reply(callId, {
+            ok: false,
+            status: 0,
+            body: `bridge: fetch failed - ${e.message}`,
+          });
+        })
+        .then(() => clearTimeout(timer));
+    }
   });
 }
